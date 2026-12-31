@@ -37,6 +37,8 @@ Status: version `0.2.1`, published on PyPI as `hf-datastore`. Distribution name 
 
 ## Backend selection
 
+![hf-datastore architecture](https://raw.githubusercontent.com/Oncorporation/hf-datastore/master/images/hf_datastore_architecture.png)
+
 For calls whose `repo_id` equals `HF_REPO_ID`:
 
 1. `HF_DATASET_WRITE_CACHE=true`: write queue, flushed with `create_commit` to the dataset. Overrides `HF_BUCKET_ID` (one warning if both are set). Reads check the queue first.
