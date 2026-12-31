@@ -177,13 +177,16 @@ LEGACY_XOR_METHOD = "basic_xor"
 
 
 class IssuerSecretMissing(ValueError):
-    """No issuer secret is configured (``HF_DATASTORE_ISSUER_SECRET``)."""
+    """No issuer secret is configured (``HF_DATASTORE_ISSUER_SECRET`` or ``SPACE_SIGNING_SECRET``)."""
 
 
 def _issuer_secret() -> str:
-    secret = get_settings().issuer_secret
+    from .config import resolve_issuer_secret
+
+    secret, source = resolve_issuer_secret()
     if not secret:
-        raise IssuerSecretMissing("HF_DATASTORE_ISSUER_SECRET is not set")
+        raise IssuerSecretMissing("neither HF_DATASTORE_ISSUER_SECRET nor SPACE_SIGNING_SECRET is set")
+    logger.debug("Issuer secret source: %s", source)
     return secret
 
 
@@ -316,7 +319,7 @@ def store_issuer_keypair(issuer_id: str, public_key: str, private_key: str, repo
         return private_key_success and public_key_success
 
     except IssuerSecretMissing:
-        logger.error("Cannot store issuer keypair: HF_DATASTORE_ISSUER_SECRET is not set")
+        logger.error("Cannot store issuer keypair: neither HF_DATASTORE_ISSUER_SECRET nor SPACE_SIGNING_SECRET is set")
         return False
     except Exception as e:
         logger.error("Error storing issuer keypair for %s: %s", issuer_id, type(e).__name__)
@@ -520,7 +523,7 @@ def migrate_issuer_keys(
     try:
         _issuer_secret()
     except IssuerSecretMissing:
-        summary["error"] = "HF_DATASTORE_ISSUER_SECRET is not set"
+        summary["error"] = "neither HF_DATASTORE_ISSUER_SECRET nor SPACE_SIGNING_SECRET is set"
         return summary
 
     with use_token(token):

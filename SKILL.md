@@ -62,7 +62,7 @@ Booleans accept `true/false/1/0/yes/no` (also `on/off`). Streamlit secrets and S
 | `mcp_public_repo` | `HF_DATASTORE_MCP_PUBLIC_REPO` (`HF_STORAGE_MCP_PUBLIC_REPO`) | `HF_REPO_ID_PUBLIC` | MCP public dataset. |
 | `mcp_auth_token` | `HF_DATASTORE_MCP_AUTH_TOKEN` (`HF_STORAGE_MCP_AUTH_TOKEN`) | unset | Bearer token required for private MCP tools. |
 | `mcp_path_prefixes` | `HF_DATASTORE_MCP_PATH_PREFIXES` (`HF_STORAGE_MCP_PATH_PREFIXES`) | empty (all paths) | Comma-separated path prefixes the MCP tools may touch. |
-| `issuer_secret` | `HF_DATASTORE_ISSUER_SECRET` | unset | Secret for Fernet issuer keys. Without it, storing new issuer keys fails. |
+| `issuer_secret` | `HF_DATASTORE_ISSUER_SECRET`, then `SPACE_SIGNING_SECRET` | unset | Secret for Fernet issuer keys. Order: `configure(issuer_secret=...)`, `HF_DATASTORE_ISSUER_SECRET` (env, `.env`, TOML), `SPACE_SIGNING_SECRET` (env, `.env`, TOML; set automatically on Spaces). Without either, storing new issuer keys fails. |
 | (MCP stdio) | `HF_DATASTORE_MCP_TRUST_LOCAL` (`HF_STORAGE_MCP_TRUST_LOCAL`) | true | Trust the local stdio process for private tools. |
 | (config files) | `HF_DATASTORE_ENV_FILE` (`HF_STORAGE_ENV_FILE`), `HF_DATASTORE_CONFIG` (`HF_STORAGE_CONFIG`) | `.env`, auto | Where to read `.env` and TOML. |
 
@@ -150,7 +150,7 @@ Turned on by `HF_DATASET_WRITE_CACHE=true` for `HF_REPO_ID` only.
 ## Crypto and issuer keys
 
 - `derive_fernet_key(secret, *, salt, info)`, `encrypt_text(plaintext, secret, *, salt, info)`, `decrypt_text(token, secret, *, salt, info)`. Fernet with an HKDF-SHA256 key. Use a different salt/info per purpose. `decrypt_text` raises `DecryptionError` on a wrong secret or bad token; an empty secret raises `ValueError`.
-- `store_issuer_keypair(issuer_id, public_key, private_key, repo_id=None) -> bool` writes new private keys with Fernet (`encryption_method` = `fernet_hkdf`) using `HF_DATASTORE_ISSUER_SECRET`. Without that secret it returns `False` and writes nothing. Store keys only in a private repo.
+- `store_issuer_keypair(issuer_id, public_key, private_key, repo_id=None) -> bool` writes new private keys with Fernet (`encryption_method` = `fernet_hkdf`) using the issuer secret (`configure(issuer_secret=...)`, then `HF_DATASTORE_ISSUER_SECRET`, then `SPACE_SIGNING_SECRET`). Without either variable it returns `False` and writes nothing. Warning: changing or rotating `SPACE_SIGNING_SECRET`, or running locally with a different value than the Space has, makes issuer keys stored under the other value undecryptable. Locally, set the same value the Space has if both read the same keys. Store keys only in a private repo.
 - `get_issuer_keypair(issuer_id, repo_id=None)` returns `(public_key, private_key)` or `(None, None)`. It reads Fernet and legacy `basic_xor` files.
 - `list_issuer_ids(repo_id=None)`, `get_verification_methods_registry(repo_id=None)`.
 - `_encrypt_private_key` / `_decrypt_private_key`: legacy XOR, deprecated, for reading old data only.

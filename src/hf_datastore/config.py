@@ -10,6 +10,12 @@ The earlier names ``HF_STORAGE_*``, ``hf_storage.toml`` and ``[tool.hf_storage]`
 are still read as aliases when the ``HF_DATASTORE_*`` name is not set.
 
 Tokens are never logged or written anywhere by this module.
+
+Issuer-key secret (`resolve_issuer_secret`): `configure(issuer_secret=...)`, then
+`HF_DATASTORE_ISSUER_SECRET` (environment, `.env`, TOML), then `SPACE_SIGNING_SECRET`
+(environment, `.env`, TOML). Warning: changing or rotating ``SPACE_SIGNING_SECRET``, or running
+locally with a different value than the Space has, makes issuer keys stored under the other value
+undecryptable. Locally, set the same value the Space has if both read the same keys.
 """
 
 from __future__ import annotations
@@ -231,6 +237,37 @@ def load_settings(environ: Mapping[str, str] | None = None, **overrides: Any) ->
         if value is not None:
             merged[key] = value
     return Settings(**merged)
+
+
+def _nonempty(values: Mapping[str, Any], name: str) -> str | None:
+    value = values.get(name)
+    if value is None or str(value) == "":
+        return None
+    return str(value)
+
+
+def resolve_issuer_secret() -> tuple[str | None, str | None]:
+    """Issuer-key Fernet secret and the name of the source it came from.
+
+    Precedence:
+    1. ``configure(issuer_secret=...)`` (or a ``Settings`` passed to ``configure``) when that value is set.
+    2. ``HF_DATASTORE_ISSUER_SECRET`` from the environment, then the ``.env`` file, then TOML.
+    3. ``SPACE_SIGNING_SECRET`` (set automatically on Hugging Face Spaces; a local variable or
+       ``.env`` entry of the same name also works), from the environment, then ``.env``, then TOML.
+
+    Returns ``(None, None)`` when no source is set. The value is never logged.
+    """
+    if _configured is not None and _configured.issuer_secret:
+        return _configured.issuer_secret, "configure()"
+    env: Mapping[str, str] = os.environ
+    dotenv = _read_dotenv(env)
+    toml = _read_toml(env)
+    for name in ("HF_DATASTORE_ISSUER_SECRET", "SPACE_SIGNING_SECRET"):
+        for source, values in ((name, env), (f"{name} (.env)", dotenv), (f"{name} (TOML)", toml)):
+            value = _nonempty(values, name)
+            if value is not None:
+                return value, source
+    return None, None
 
 
 def get_settings() -> Settings:

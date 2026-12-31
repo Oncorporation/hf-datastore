@@ -2,6 +2,8 @@
 
 ## 0.2.0.dev0 (2026-12-31)
 
+- Issuer keys: the Fernet secret now resolves as `configure(issuer_secret=...)`, then `HF_DATASTORE_ISSUER_SECRET` (env, `.env`, TOML), then `SPACE_SIGNING_SECRET` (env, `.env`, TOML). The source is logged at debug level by name only. If neither is set, `store_issuer_keypair` still returns `False` and writes nothing, and the error names both variables. Warning: changing `SPACE_SIGNING_SECRET`, or using a different local value than the Space, makes keys stored under the other value undecryptable.
+
 - Bucket writes: after a failed write, `bucket.py` checks once with `bucket_info` whether the bucket exists. If it is missing or inaccessible, it logs `Bucket <id> not found (or no access)`. Return values are unchanged. New helper `bucket_exists(bucket_id, token=None) -> bool`.
 
 - Fixed `bucket.py`: a missing or inaccessible bucket (`BucketNotFoundError`) on a JSON read or a listing was treated as a missing file and returned `[]`, so `backend` never fell back to the dataset. It now raises `RepoReadError`. A missing file still returns the empty result.

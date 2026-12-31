@@ -53,7 +53,9 @@ Path and size checks (no `..`, backslash, `%` or leading `/`; `HF_DATASTORE_MAX_
 
 ## Issuer keys
 
-`store_issuer_keypair` writes new issuer private keys encrypted with Fernet. The Fernet key is derived with HKDF-SHA256 from `HF_DATASTORE_ISSUER_SECRET`, using a salt and info reserved for issuer keys. The stored `private_key.json` keeps the legacy fields and sets `encryption_method` to `fernet_hkdf`. If `HF_DATASTORE_ISSUER_SECRET` is not set, `store_issuer_keypair` returns `False` and writes nothing.
+`store_issuer_keypair` writes new issuer private keys encrypted with Fernet. The Fernet key is derived with HKDF-SHA256 from the issuer secret, using a salt and info reserved for issuer keys (different from the salt and info Wrdler uses for `users.csv`, so the derived keys never collide even when both use `SPACE_SIGNING_SECRET`). The issuer secret is resolved in this order: `configure(issuer_secret=...)`; then `HF_DATASTORE_ISSUER_SECRET` (environment, `.env` or TOML); then `SPACE_SIGNING_SECRET`, which Hugging Face sets on every Space and which can also be set locally, including in `.env`. At debug level the package logs which source was used, by name only, never the value. The stored `private_key.json` keeps the legacy fields and sets `encryption_method` to `fernet_hkdf`. If neither variable is set, `store_issuer_keypair` returns `False` and writes nothing, and the error names both variables.
+
+Warning: changing or rotating `SPACE_SIGNING_SECRET`, or running locally with a different value than the Space has, makes issuer keys stored under the other value undecryptable. Locally, set the same value the Space has if both read the same keys.
 
 `get_issuer_keypair` reads both formats. It uses `encryption_method` to tell them apart (`basic_xor` is legacy; a file without the field is treated as Fernet only if the value starts with `gAAAAA`). Legacy XOR decryption is deprecated and kept only for reading old files. If a Fernet key cannot be decrypted (wrong or missing secret), it returns `(None, None)`.
 
@@ -66,7 +68,7 @@ Path and size checks (no `..`, backslash, `%` or leading `/`; `HF_DATASTORE_MAX_
 - It returns `{"dry_run": ..., "migrated": [...], "already_fernet": [...], "failed": [...], "errors": {...}}`.
 - Only `encrypted_private_key` and `encryption_method` in each `private_key.json` change. The other fields, `public_key.json` and the verification-methods registry stay as they are.
 - Each migrated key is decrypted again and compared before it is written.
-- Set `HF_DATASTORE_ISSUER_SECRET` first and keep it: changing it makes the Fernet keys unreadable.
+- Set the issuer secret (`HF_DATASTORE_ISSUER_SECRET` or `SPACE_SIGNING_SECRET`) first and keep it: changing it makes the Fernet keys unreadable.
 
 ```python
 from hf_datastore import migrate_issuer_keys
