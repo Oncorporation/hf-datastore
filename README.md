@@ -25,7 +25,7 @@ Status: first local draft, version `0.2.0.dev0`. Not published. Distribution nam
 | `backend.py` | The only selector. Caller-facing functions with the legacy names route to dataset, queue or bucket. |
 | `shortener.py` | `gen_full_url` and helpers, through `backend`. |
 | `permalink.py` | 3D viewer permalinks; viewer host from `PERMALINK_VIEWER_URL`. |
-| `crypto.py` | Fernet with HKDF-SHA256, issuer keypairs, legacy XOR (deprecated). |
+| `crypto.py` | Fernet with HKDF-SHA256, issuer keypairs (Fernet for new keys, legacy XOR read-only), `migrate_issuer_keys`, legacy XOR (deprecated). |
 | `sync.py` | `sync_bucket_from_dataset`, `snapshot_bucket_to_dataset`, `verify_sync`, `replay_resync`. |
 | `mcp_server.py` | Optional MCP server (stdio or Gradio Space), allowlist of one private and one public dataset. |
 
@@ -42,6 +42,38 @@ For calls whose `repo_id` equals `HF_REPO_ID`:
 Any other repo (for example `Surn/WordLists`) always uses the dataset.
 
 Bucket reads that fail (network, auth, outage) fall back to the dataset (`HF_DATASTORE_BUCKET_FALLBACK`, default true). A file that is merely missing in the bucket returns the normal empty result and does not fall back. A failed bucket write returns the normal failure value unless `HF_DATASTORE_BUCKET_WRITE_FALLBACK=true`, which writes to the dataset and records the path for `sync.replay_resync`.
+
+## Security checks
+
+Path and size checks (no `..`, backslash, `%` or leading `/`; `HF_DATASTORE_MAX_WRITE_BYTES`) apply to bucket writes, queued writes and the MCP server. They stay OFF for the legacy dataset writes, so those behave exactly as in `storage.py` 0.1.10.
+
+## Issuer keys
+
+`store_issuer_keypair` writes new issuer private keys encrypted with Fernet. The Fernet key is derived with HKDF-SHA256 from `HF_DATASTORE_ISSUER_SECRET`, using a salt and info reserved for issuer keys. The stored `private_key.json` keeps the legacy fields and sets `encryption_method` to `fernet_hkdf`. If `HF_DATASTORE_ISSUER_SECRET` is not set, `store_issuer_keypair` returns `False` and writes nothing.
+
+`get_issuer_keypair` reads both formats. It uses `encryption_method` to tell them apart (`basic_xor` is legacy; a file without the field is treated as Fernet only if the value starts with `gAAAAA`). Legacy XOR decryption is deprecated and kept only for reading old files. If a Fernet key cannot be decrypted (wrong or missing secret), it returns `(None, None)`.
+
+### Migrating issuer keys
+
+`migrate_issuer_keys(repo_id=None, issuer_ids=None, dry_run=True, token=None)` re-encrypts legacy XOR issuer keys as Fernet.
+
+- `dry_run=True` (the default) only reports what would change.
+- `issuer_ids=None` migrates every issuer listed in `keys/global/verification_methods.json`.
+- It returns `{"dry_run": ..., "migrated": [...], "already_fernet": [...], "failed": [...], "errors": {...}}`.
+- Only `encrypted_private_key` and `encryption_method` in each `private_key.json` change. The other fields, `public_key.json` and the verification-methods registry stay as they are.
+- Each migrated key is decrypted again and compared before it is written.
+- Set `HF_DATASTORE_ISSUER_SECRET` first and keep it: changing it makes the Fernet keys unreadable.
+
+```python
+from hf_datastore import migrate_issuer_keys
+
+print(migrate_issuer_keys())               # dry run: report only
+print(migrate_issuer_keys(dry_run=False))  # re-encrypt legacy keys
+```
+
+## MCP server auth
+
+Local stdio (`hf-datastore-mcp`) trusts the local process by default. Set `HF_DATASTORE_MCP_TRUST_LOCAL=false` (alias `HF_STORAGE_MCP_TRUST_LOCAL`) to require the bearer token there too. HTTP/SSE transports and the Gradio Space mode always require the bearer token for private-dataset tools, and `HF_DATASTORE_MCP_AUTH_TOKEN` must be set there.
 
 ## Install and develop
 

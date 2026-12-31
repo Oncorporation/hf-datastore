@@ -9,8 +9,11 @@ configured `HF_REPO_ID`, for example `Surn/Storage`) and one public dataset
 - Private dataset: `read_*`, `write_json`, `write_text`, `list_*`, `sync_status`; requires auth.
 
 Auth: a caller is authenticated when it presents the bearer token configured as
-`HF_DATASTORE_MCP_AUTH_TOKEN`. Over stdio (`hf-datastore-mcp`) the local process is
-trusted only if `HF_DATASTORE_MCP_TRUST_LOCAL=true`. On a Space, keep the Space
+`HF_DATASTORE_MCP_AUTH_TOKEN`. Over local stdio (`hf-datastore-mcp`) the local
+process is trusted by default (`HF_DATASTORE_MCP_TRUST_LOCAL`, default true;
+set it to false to require the bearer token there too). HTTP/SSE transports and
+the Gradio Space mode always require the bearer token for private tools, so
+`HF_DATASTORE_MCP_AUTH_TOKEN` must be set there. On a Space, keep the Space
 private or require the bearer token header.
 
 The tool functions (`StorageTools`) do not depend on the MCP SDK, so they can be
@@ -27,7 +30,7 @@ import time
 from typing import Any
 
 from . import backend, sync
-from .config import get_settings, validate_path
+from .config import get_settings, parse_bool, validate_path
 from .errors import RepoReadError, UnsafePathError
 
 logger = logging.getLogger(__name__)
@@ -66,8 +69,10 @@ class StorageTools:
             return self.public_repo, False
         raise NotAllowed("repo is not on the allowlist")
 
-    def _auth(self, is_private: bool, token: str | None) -> None:
+    def _auth(self, is_private: bool, token: Any) -> None:
         if not is_private:
+            return
+        if token is LOCAL_TRUST:
             return
         if self._auth_token and token and hmac.compare_digest(str(token), str(self._auth_token)):
             return
@@ -136,12 +141,27 @@ class StorageTools:
         return sync.verify_sync(self.private_repo, settings.hf_bucket_id, sample=sample)
 
 
-def _local_token() -> str | None:
-    """stdio: trust the local process only when explicitly enabled."""
-    trust = os.getenv("HF_DATASTORE_MCP_TRUST_LOCAL") or os.getenv("HF_STORAGE_MCP_TRUST_LOCAL", "")
-    if trust.strip().lower() in ("true", "1", "yes"):
-        return get_settings().mcp_auth_token
-    return None
+class _LocalTrust:
+    """Marker: the caller is the trusted local stdio process."""
+
+    def __repr__(self) -> str:
+        return "<local stdio trust>"
+
+
+LOCAL_TRUST = _LocalTrust()
+
+
+def local_stdio_trusted() -> bool:
+    """``HF_DATASTORE_MCP_TRUST_LOCAL`` (alias ``HF_STORAGE_MCP_TRUST_LOCAL``), default true."""
+    value = os.getenv("HF_DATASTORE_MCP_TRUST_LOCAL") or os.getenv("HF_STORAGE_MCP_TRUST_LOCAL")
+    if value is None or value.strip() == "":
+        return True
+    return parse_bool(value, default=False)
+
+
+def _local_token() -> Any:
+    """stdio: the local-trust marker when trusted, else ``None``."""
+    return LOCAL_TRUST if local_stdio_trusted() else None
 
 
 def build_mcp_server(tools: StorageTools | None = None) -> Any:

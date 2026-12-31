@@ -131,14 +131,14 @@ def test_xor_legacy_unchanged_and_deprecated():
 
 
 def test_issuer_keypair_roundtrip_through_backend(monkeypatch):
+    monkeypatch.setenv("HF_DATASTORE_ISSUER_SECRET", "issuer-secret-for-tests")
     store: dict = {}
     monkeypatch.setattr(backend, "_upload_json_to_repo", lambda data, repo, path, *a: store.__setitem__((repo, path), data) or True)
     monkeypatch.setattr(backend, "_get_json_from_repo", lambda repo, path, *a: store.get((repo, path), []))
-    with pytest.warns(DeprecationWarning):
-        assert crypto.store_issuer_keypair("https://example.edu/issuers/1", "pub", "priv") is True
+    assert crypto.store_issuer_keypair("https://example.edu/issuers/1", "pub", "priv") is True
+    assert store[("Surn/Storage", "keys/issuers/example.edu_issuers_1/private_key.json")]["encryption_method"] == "fernet_hkdf"
     assert ("Surn/Storage", "keys/issuers/example.edu_issuers_1/private_key.json") in store
-    with pytest.warns(DeprecationWarning):
-        assert crypto.get_issuer_keypair("https://example.edu/issuers/1") == ("pub", "priv")
+    assert crypto.get_issuer_keypair("https://example.edu/issuers/1") == ("pub", "priv")
     assert crypto.list_issuer_ids() == ["https://example.edu/issuers/1"]
     assert crypto.get_issuer_keypair("https://example.edu/issuers/2") == (None, None)
     with pytest.raises(ValueError):

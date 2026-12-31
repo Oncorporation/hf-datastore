@@ -6,10 +6,12 @@ Port of the crypto helpers and issuer keypair functions from Wrdler
 (`store_issuer_keypair`, `get_issuer_keypair`, `list_issuer_ids`,
 `get_verification_methods_registry`) and the legacy XOR helpers.
 
-The legacy XOR helpers `_encrypt_private_key` / `_decrypt_private_key` are
-deprecated. They stay unchanged because `store_issuer_keypair` still writes
-(and `get_issuer_keypair` still reads) the existing `basic_xor` format; moving
-issuer keys to Fernet needs a data migration and is an open decision.
+New issuer keys are written with Fernet (HKDF-derived key from
+``HF_DATASTORE_ISSUER_SECRET``, with a salt and info used only for issuer keys)
+and ``encryption_method`` = ``fernet_hkdf``. ``get_issuer_keypair`` detects the
+stored format and still reads legacy ``basic_xor`` files. The legacy XOR helpers
+``_encrypt_private_key`` / ``_decrypt_private_key`` are deprecated and kept only
+for reading those files. :func:`migrate_issuer_keys` re-encrypts them as Fernet.
 
 Issuer storage goes through :mod:`hf_datastore.backend`, so it follows the
 selected backend.
@@ -166,6 +168,68 @@ def _decrypt_private_key(encrypted_private_key: str, password: str | None = None
 
     return ''.join(decrypted_chars)
 
+
+# Fernet parameters for issuer private keys (distinct from any other use).
+ISSUER_KEY_SALT = b"hf-datastore-issuer-keys"
+ISSUER_KEY_INFO = b"hf-datastore issuer private key encryption v1"
+FERNET_METHOD = "fernet_hkdf"
+LEGACY_XOR_METHOD = "basic_xor"
+
+
+class IssuerSecretMissing(ValueError):
+    """No issuer secret is configured (``HF_DATASTORE_ISSUER_SECRET``)."""
+
+
+def _issuer_secret() -> str:
+    secret = get_settings().issuer_secret
+    if not secret:
+        raise IssuerSecretMissing("HF_DATASTORE_ISSUER_SECRET is not set")
+    return secret
+
+
+def encrypt_issuer_private_key(private_key: str) -> str:
+    """Encrypt an issuer private key with Fernet under the configured issuer secret."""
+    return encrypt_text(private_key, _issuer_secret(), salt=ISSUER_KEY_SALT, info=ISSUER_KEY_INFO)
+
+
+def decrypt_issuer_private_key(token: str) -> str:
+    """Decrypt an issuer private key written by :func:`encrypt_issuer_private_key`."""
+    return decrypt_text(token, _issuer_secret(), salt=ISSUER_KEY_SALT, info=ISSUER_KEY_INFO)
+
+
+def issuer_key_format(private_key_data: dict) -> str:
+    """Return ``"fernet"``, ``"xor"`` or ``"unknown"`` for a stored ``private_key.json``.
+
+    Uses ``encryption_method`` when present (legacy files say ``basic_xor``).
+    Without it, a value starting with ``gAAAAA`` is treated as Fernet.
+    """
+    method = private_key_data.get("encryption_method")
+    if method == FERNET_METHOD:
+        return "fernet"
+    if method == LEGACY_XOR_METHOD:
+        return "xor"
+    if method:
+        return "unknown"
+    value = private_key_data.get("encrypted_private_key") or ""
+    return "fernet" if isinstance(value, str) and value.startswith("gAAAAA") else "xor"
+
+
+def _decrypt_stored_private_key(private_key_data: dict) -> str | None:
+    encrypted = private_key_data.get("encrypted_private_key")
+    if not encrypted:
+        return None
+    fmt = issuer_key_format(private_key_data)
+    if fmt == "fernet":
+        return decrypt_issuer_private_key(encrypted)
+    if fmt == "xor":
+        return _decrypt_private_key(encrypted)
+    logger.error("Unknown issuer key encryption_method")
+    return None
+
+
+def _safe_issuer_id(issuer_id: str) -> str:
+    return issuer_id.replace("https://", "").replace("http://", "").replace("/", "_").replace(":", "_")
+
 def store_issuer_keypair(issuer_id: str, public_key: str, private_key: str, repo_id: str | None = None) -> bool:
     """
     Store cryptographic keys for an issuer in the private Hugging Face repository.
@@ -211,8 +275,8 @@ def store_issuer_keypair(issuer_id: str, public_key: str, private_key: str, repo
     logger.debug(f"🗂️ Safe issuer ID: {safe_issuer_id}")
 
     try:
-        # Encrypt the private key before storage
-        encrypted_private_key = _encrypt_private_key(private_key)
+        # Encrypt the private key before storage (Fernet; legacy XOR is only read)
+        encrypted_private_key = encrypt_issuer_private_key(private_key)
         logger.debug("🔐 Private key encrypted successfully")
 
         # Prepare key data structures
@@ -221,7 +285,7 @@ def store_issuer_keypair(issuer_id: str, public_key: str, private_key: str, repo
             "encrypted_private_key": encrypted_private_key,
             "key_type": "Ed25519VerificationKey2020",
             "created_at": datetime.now(timezone.utc).isoformat(),
-            "encryption_method": "basic_xor"  # In production, use proper encryption
+            "encryption_method": FERNET_METHOD
         }
 
         public_key_data = {
@@ -251,8 +315,11 @@ def store_issuer_keypair(issuer_id: str, public_key: str, private_key: str, repo
 
         return private_key_success and public_key_success
 
+    except IssuerSecretMissing:
+        logger.error("Cannot store issuer keypair: HF_DATASTORE_ISSUER_SECRET is not set")
+        return False
     except Exception as e:
-        logger.error(f"💥 Error storing issuer keypair for {issuer_id}: {e}")
+        logger.error("Error storing issuer keypair for %s: %s", issuer_id, type(e).__name__)
         return False
 
 def get_issuer_keypair(issuer_id: str, repo_id: str | None = None) -> Tuple[Optional[str], Optional[str]]:
@@ -315,7 +382,10 @@ def get_issuer_keypair(issuer_id: str, repo_id: str | None = None) -> Tuple[Opti
             return None, None
 
         logger.debug("🔓 Decrypting private key...")
-        decrypted_private_key = _decrypt_private_key(encrypted_private_key)
+        decrypted_private_key = _decrypt_stored_private_key(private_key_data)
+        if decrypted_private_key is None:
+            logger.error("Could not decrypt private key for issuer %s", issuer_id)
+            return None, None
         public_key = public_key_data.get("public_key")
 
         logger.info(f"✅ Successfully retrieved keypair for issuer {issuer_id}")
@@ -414,3 +484,88 @@ def list_issuer_ids(repo_id: str | None = None) -> List[str]:
     except Exception as e:
         logger.error(f"Error listing issuer IDs: {e}")
         return []
+
+
+def migrate_issuer_keys(
+    repo_id: str | None = None,
+    issuer_ids: list[str] | None = None,
+    dry_run: bool = True,
+    token: str | None = None,
+) -> dict[str, Any]:
+    """Re-encrypt legacy XOR issuer private keys as Fernet.
+
+    Args:
+        repo_id: Dataset (or routed backend) holding the keys. Default ``HF_REPO_ID``.
+        issuer_ids: Issuers to migrate. Default: every issuer in the verification-methods registry.
+        dry_run: ``True`` (default) only reports what would change.
+        token: Hub token for this call. Default: the configured token.
+
+    Returns:
+        dict with ``dry_run`` and lists of issuer ids: ``migrated`` (re-encrypted, or
+        would be on dry run), ``already_fernet``, ``failed`` (with a reason each in
+        ``errors``). Only ``encrypted_private_key`` and ``encryption_method`` change;
+        the other fields of ``private_key.json``, ``public_key.json`` and the
+        verification-methods registry are left as they are.
+    """
+    from .config import use_token
+
+    if not repo_id:
+        repo_id = get_settings().hf_repo_id
+    summary: dict[str, Any] = {"dry_run": dry_run, "migrated": [], "already_fernet": [], "failed": [], "errors": {}}
+
+    def fail(issuer_id: str, reason: str) -> None:
+        summary["failed"].append(issuer_id)
+        summary["errors"][issuer_id] = reason
+
+    try:
+        _issuer_secret()
+    except IssuerSecretMissing:
+        summary["error"] = "HF_DATASTORE_ISSUER_SECRET is not set"
+        return summary
+
+    with use_token(token):
+        if issuer_ids is None:
+            issuer_ids = list_issuer_ids(repo_id)
+        for issuer_id in issuer_ids:
+            path = f"keys/issuers/{_safe_issuer_id(issuer_id)}/private_key.json"
+            try:
+                data = _backend()._get_json_from_repo(repo_id, path, "dataset")
+            except Exception as e:
+                fail(issuer_id, f"{type(e).__name__} reading private key")
+                continue
+            if not isinstance(data, dict) or not data.get("encrypted_private_key"):
+                fail(issuer_id, "private key not found")
+                continue
+            fmt = issuer_key_format(data)
+            if fmt == "fernet":
+                summary["already_fernet"].append(issuer_id)
+                continue
+            if fmt != "xor":
+                fail(issuer_id, "unknown encryption_method")
+                continue
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", DeprecationWarning)
+                    plain = _decrypt_private_key(data["encrypted_private_key"])
+                new_data = dict(data)
+                new_data["encrypted_private_key"] = encrypt_issuer_private_key(plain)
+                new_data["encryption_method"] = FERNET_METHOD
+                if decrypt_issuer_private_key(new_data["encrypted_private_key"]) != plain:
+                    fail(issuer_id, "verification failed")
+                    continue
+            except Exception as e:
+                fail(issuer_id, f"{type(e).__name__} re-encrypting")
+                continue
+            if dry_run:
+                summary["migrated"].append(issuer_id)
+                continue
+            try:
+                ok = _backend()._upload_json_to_repo(new_data, repo_id, path, "dataset")
+            except Exception as e:
+                ok = False
+                logger.error("Upload failed for issuer key: %s", type(e).__name__)
+            if ok:
+                summary["migrated"].append(issuer_id)
+            else:
+                fail(issuer_id, "upload failed")
+    return summary

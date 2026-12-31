@@ -2,6 +2,10 @@
 
 ## 0.2.0.dev0 (2026-12-31)
 
+- Issuer keys: `store_issuer_keypair` now writes new private keys with Fernet (HKDF-derived from `HF_DATASTORE_ISSUER_SECRET`, `encryption_method` = `fernet_hkdf`). `get_issuer_keypair` reads both Fernet and legacy `basic_xor` files; the XOR helpers are deprecated and read-only. New `migrate_issuer_keys(repo_id=None, issuer_ids=None, dry_run=True, token=None)` re-encrypts legacy keys as Fernet.
+- MCP server: local stdio is trusted by default (`HF_DATASTORE_MCP_TRUST_LOCAL`, default true, alias `HF_STORAGE_MCP_TRUST_LOCAL`). HTTP/SSE and Gradio Space modes still require the bearer token for private tools.
+- Docs: bucket read fallback happens only on failures, never for missing files; path and size checks stay off for legacy dataset writes.
+
 - Renamed the package to `hf-datastore` (import `hf_datastore`). `HF_STORAGE_*` env vars became `HF_DATASTORE_*`, and `[tool.hf_storage]` became `[tool.hf_datastore]`; the old names are still read as aliases. License: MIT.
 
 First local draft.

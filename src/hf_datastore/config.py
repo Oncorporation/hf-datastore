@@ -14,6 +14,7 @@ Tokens are never logged or written anywhere by this module.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import os
 import threading
@@ -87,6 +88,7 @@ class Settings:
     mcp_public_repo: str | None = None
     mcp_auth_token: str | None = field(default=None, repr=False)
     mcp_path_prefixes: tuple[str, ...] = ()
+    issuer_secret: str | None = field(default=None, repr=False)
 
 
 # field name -> (environment variable names in priority order, kind)
@@ -109,6 +111,7 @@ _ENV_MAP: dict[str, tuple[tuple[str, ...], str]] = {
     "mcp_public_repo": (("HF_DATASTORE_MCP_PUBLIC_REPO", "HF_STORAGE_MCP_PUBLIC_REPO"), "str"),
     "mcp_auth_token": (("HF_DATASTORE_MCP_AUTH_TOKEN", "HF_STORAGE_MCP_AUTH_TOKEN"), "str"),
     "mcp_path_prefixes": (("HF_DATASTORE_MCP_PATH_PREFIXES", "HF_STORAGE_MCP_PATH_PREFIXES"), "tuple"),
+    "issuer_secret": (("HF_DATASTORE_ISSUER_SECRET",), "str"),
 }
 
 _configured: Settings | None = None
@@ -235,9 +238,34 @@ def get_settings() -> Settings:
     return load_settings()
 
 
+_token_override: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "hf_datastore_token_override", default=None
+)
+
+
 def get_token(token: str | None = None) -> str | None:
-    """Explicit token if given, else the configured ``HF_TOKEN`` / ``HF_API_TOKEN``."""
-    return token if token else get_settings().hf_token
+    """Explicit token if given, else a scoped override (see :func:`use_token`), else ``HF_TOKEN`` / ``HF_API_TOKEN``."""
+    if token:
+        return token
+    return _token_override.get() or get_settings().hf_token
+
+
+def use_token(token: str | None):
+    """Context manager: use ``token`` for Hub calls made inside the block (no effect if ``token`` is None)."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def _cm():
+        if not token:
+            yield
+            return
+        reset = _token_override.set(token)
+        try:
+            yield
+        finally:
+            _token_override.reset(reset)
+
+    return _cm()
 
 
 def tmp_dir() -> str:

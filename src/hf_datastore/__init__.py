@@ -43,6 +43,7 @@ from .crypto import (
     get_issuer_keypair,
     get_verification_methods_registry,
     list_issuer_ids,
+    migrate_issuer_keys,
     store_issuer_keypair,
 )
 from .errors import (
@@ -113,6 +114,7 @@ __all__ = [
     "list_bucket_files_in_folder",
     "list_bucket_folders",
     "list_issuer_ids",
+    "migrate_issuer_keys",
     "load_settings",
     "merge_queued_files",
     "merge_queued_folders",
