@@ -40,7 +40,7 @@ def test_public_signatures_match_legacy(name):
 
 
 def test_version():
-    assert hf_datastore.__version__ == "0.2.0"
+    assert hf_datastore.__version__ == "0.2.1"
 
 
 # --- dataset error mapping -------------------------------------------------
