@@ -10,21 +10,19 @@ Distribution name `hf-datastore`, import name `hf_datastore`. Repo: https://gith
 
 ## Install
 
-Not on PyPI yet (checked 2026-12-31). Install from git until it is published:
+Published on PyPI as [`hf-datastore`](https://pypi.org/project/hf-datastore/) (first release 0.2.1). Pin a compatible range:
 
 ```bash
-pip install "hf-datastore @ git+https://github.com/Oncorporation/hf-datastore.git@<tag>"
-uv add "hf-datastore @ git+https://github.com/Oncorporation/hf-datastore.git@<tag>"
+pip install "hf-datastore>=0.2.1,<0.3"
+uv add "hf-datastore>=0.2.1,<0.3"
 ```
 
-There are no tags yet. Until the first release tag exists, pin a commit instead of `<tag>`.
-
-Once published, `pip install hf-datastore` or `uv add hf-datastore`.
+To use unreleased changes, install from git pinned to a tag or commit: `uv add "hf-datastore @ git+https://github.com/Oncorporation/hf-datastore.git@v0.2.1"`.
 
 Extras: `dotenv` (read `.env`), `mcp` (stdio MCP server), `gradio` (Space mode), `streamlit` (`hf_datastore.streamlit`: secrets and cached reads).
 
 ```bash
-pip install "hf-datastore[mcp,dotenv] @ git+https://github.com/Oncorporation/hf-datastore.git@<commit>"
+pip install "hf-datastore[mcp,dotenv]>=0.2.1,<0.3"
 ```
 
 Requires Python >= 3.11 and `huggingface_hub>=2.5` (bucket APIs). Core dependency: `cryptography>=42`.
@@ -230,7 +228,7 @@ board = hst.safe_get_json("Surn/Storage", "wrdler/players.json", default={})
 
 ## Migrating a project from a copied storage.py
 
-1. Add the dependency, pinned: `"hf-datastore @ git+https://github.com/Oncorporation/hf-datastore.git@<commit>"`.
+1. Add the dependency, pinned: `uv add "hf-datastore>=0.2.1,<0.3"` (add extras such as `[streamlit]` as needed).
 2. Require `huggingface_hub>=2.5`. Older versions (for example Wrdler's locked 0.36.0) do not have the bucket APIs.
 3. Replace the project's `modules/storage.py` with a thin shim that re-exports from the package, so old imports keep working:
 
