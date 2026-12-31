@@ -37,7 +37,9 @@ Status: version `0.2.1`, published on PyPI as `hf-datastore`. Distribution name 
 
 ## Backend selection
 
-![hf-datastore architecture](https://raw.githubusercontent.com/Oncorporation/hf-datastore/master/images/hf_datastore_architecture.png)
+![hf-datastore data flow](https://raw.githubusercontent.com/Oncorporation/hf-datastore/master/images/hf_datastore_dataflow.gif)
+
+Static version: [images/hf_datastore_architecture.png](https://github.com/Oncorporation/hf-datastore/blob/master/images/hf_datastore_architecture.png)
 
 For calls whose `repo_id` equals `HF_REPO_ID`:
 
