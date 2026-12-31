@@ -92,6 +92,17 @@ Local stdio (`hf-datastore-mcp`) trusts the local process by default. Set `HF_DA
 - Never use the cached reads for read-modify-write paths; read those with the uncached backend functions.
 - Write queue: `cached_get_json`, `cached_list_folders`, `cached_list_files_in_folder` and `cached_get_files` bypass the cache when the queue holds the path (or anything under the listed folder), so queued writes stay visible. `cached_get_text` does not need this, because text writes are not queued.
 
+## Planned: time-series module
+
+A `timeseries` module is in specification development and is not part of the package yet. The working direction:
+
+- Append-only Parquet chunks in a Storage Bucket, partitioned by series and time (for example `ts/{series}/date=YYYY-MM-DD/hour=HH/{id}.parquet`), so nothing is rewritten in place.
+- Buffered writes flushed every N seconds or rows, reusing the write queue, plus a compaction step that merges small chunks into daily files.
+- Queries through DuckDB or Polars (`query(series, start, end)`), as an optional extra (`hf-datastore[timeseries]`).
+- Daily snapshots to a dataset for version history, reusing `sync`.
+
+Open questions before implementation: first data source, write rate, query range, and whether DuckDB can read bucket paths directly. Feedback is welcome in the issues.
+
 ## Install and develop
 
 ```bash
