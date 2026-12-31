@@ -8,7 +8,7 @@ branch on 2026-12-31). This module is written from its spec,
 arguments and return shape. `bucket_id` replaces `repo_id`; paths in the bucket
 are the same paths used in the dataset. There is no routing logic here.
 
-Not yet exercised against a real bucket (unit tests use fakes).
+Exercised against a real bucket by the opt-in tests in `tests/integration`.
 """
 
 from __future__ import annotations
@@ -153,12 +153,16 @@ def upload_files_to_bucket(
 
 
 def get_json_from_bucket(bucket_id: str, json_file_name: str) -> Any:
-    """Bucket version of `_get_json_from_repo`: missing file or bucket returns `[]`; other failures raise `RepoReadError`."""
+    """Bucket version of `_get_json_from_repo`: a missing file returns `[]`; a missing bucket or any other failure raises `RepoReadError`."""
     local = None
     try:
         local = _download(bucket_id, json_file_name)
         with open(local) as f:
             return json.load(f)
+    except BucketNotFoundError:
+        # The bucket itself is missing or inaccessible: a failure, so backend can fall back.
+        logger.error("Bucket %s not found while reading %s.", bucket_id, json_file_name)
+        raise RepoReadError(f"BucketNotFoundError reading {json_file_name}") from None
     except _MISSING:
         logger.warning("JSON file %s not found in bucket %s.", json_file_name, bucket_id)
         return []
@@ -256,11 +260,14 @@ def _list(bucket_id: str, path: str | None, want_folders: bool) -> list[str]:
 
 
 def list_bucket_folders(bucket_id: str, path_prefix: str) -> list[str]:
-    """Bucket version of `_list_repo_folders`: sorted direct child folder names; missing bucket or folder returns `[]`."""
+    """Bucket version of `_list_repo_folders`: sorted direct child folder names; a missing folder returns `[]`; a missing bucket raises `RepoReadError`."""
     try:
         return _list(bucket_id, path_prefix, True)
+    except BucketNotFoundError:
+        # The bucket itself is missing or inaccessible: a failure, so backend can fall back.
+        logger.error("Bucket %s not found.", bucket_id)
+        raise RepoReadError(f"BucketNotFoundError listing {path_prefix}") from None
     except _MISSING:
-        logger.warning("Bucket %s not found.", bucket_id)
         return []
     except Exception as e:
         logger.error("Error listing folders in bucket %s/%s: %s", bucket_id, path_prefix, type(e).__name__)
@@ -271,8 +278,11 @@ def list_bucket_files_in_folder(bucket_id: str, folder_path: str) -> list[str]:
     """Bucket version of `_list_repo_files_in_folder`: sorted direct child file names."""
     try:
         return _list(bucket_id, folder_path, False)
+    except BucketNotFoundError:
+        # The bucket itself is missing or inaccessible: a failure, so backend can fall back.
+        logger.error("Bucket %s not found.", bucket_id)
+        raise RepoReadError(f"BucketNotFoundError listing {folder_path}") from None
     except _MISSING:
-        logger.warning("Bucket %s not found.", bucket_id)
         return []
     except Exception as e:
         logger.error("Error listing files in bucket %s/%s: %s", bucket_id, folder_path, type(e).__name__)

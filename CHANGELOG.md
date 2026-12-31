@@ -2,6 +2,9 @@
 
 ## 0.2.0.dev0 (2026-12-31)
 
+- Fixed `bucket.py`: a missing or inaccessible bucket (`BucketNotFoundError`) on a JSON read or a listing was treated as a missing file and returned `[]`, so `backend` never fell back to the dataset. It now raises `RepoReadError`. A missing file still returns the empty result.
+- Added opt-in live integration tests in `tests/integration/` (skipped unless `HF_DATASTORE_INTEGRATION=1`; ids from `HF_DATASTORE_IT_DATASET` and `HF_DATASTORE_IT_BUCKET`).
+
 - Added `hf_datastore.streamlit` (extra `streamlit`): `configure_from_secrets`, cached reads (`cached_get_json`, `cached_get_text`, `cached_list_folders`, `cached_list_files_in_folder`, `cached_get_files`) with `HF_DATASTORE_STREAMLIT_CACHE_TTL` (default 300 s), `clear_cache`, `safe_get_json`, `write_json_and_clear` and `write_text_and_clear`.
 
 - Issuer keys: `store_issuer_keypair` now writes new private keys with Fernet (HKDF-derived from `HF_DATASTORE_ISSUER_SECRET`, `encryption_method` = `fernet_hkdf`). `get_issuer_keypair` reads both Fernet and legacy `basic_xor` files; the XOR helpers are deprecated and read-only. New `migrate_issuer_keys(repo_id=None, issuer_ids=None, dry_run=True, token=None)` re-encrypts legacy keys as Fernet.
