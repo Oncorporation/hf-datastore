@@ -7,6 +7,10 @@ Shared, modular Hugging Face storage package for Charles Fettinger's projects (W
 
 Status: first local draft, version `0.2.0.dev0`. Not published. Distribution name `hf-datastore`, import name `hf_datastore`. Repository: https://github.com/Oncorporation/hf-datastore
 
+## For AI agents
+
+[SKILL.md](SKILL.md) explains how AI agents and harnesses (Claude Code, Cursor, Codex, Grok Bot, Hermes, MCP clients) install, configure and use hf-datastore.
+
 ## Origin
 
 - `dataset.py` is a port of Wrdler `wrdler/modules/storage.py` version 0.1.10 (dataset reads, writes, uploads and listings). Behavior and error contract are unchanged, and there is no routing in it.
