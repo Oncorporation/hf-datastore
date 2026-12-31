@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hf-storage"
+version = "0.2.0.dev0"
+description = "Modular Hugging Face dataset and Storage Bucket storage helpers shared by Wrdler, BattleWords, HexaGrid, Unlimited Music Gen and others."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+authors = [{ name = "Charles Fettinger" }]
+dependencies = [
+    "huggingface_hub>=2.5",
+    "cryptography>=42",
+]
+
+[project.optional-dependencies]
+dotenv = ["python-dotenv>=1.0"]
+mcp = ["mcp>=1.2"]
+gradio = ["gradio>=5"]
+streamlit = ["streamlit>=1.30"]
+
+[project.scripts]
+hf-storage-mcp = "hf_storage.mcp_server:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "mypy>=1.10",
+    "python-dotenv>=1.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hf_storage"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Ported legacy code keeps its original annotations, formatting and long lines.
+"src/hf_storage/dataset.py" = ["UP", "E501"]
+"src/hf_storage/crypto.py" = ["UP", "E501"]
+"src/hf_storage/shortener.py" = ["UP", "E501"]
+"src/hf_storage/permalink.py" = ["UP", "E501"]
+"src/hf_storage/bucket.py" = ["E501"]
+"src/hf_storage/backend.py" = ["UP"]
+"tests/*" = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src/hf_storage"]
+warn_unused_ignores = true
+ignore_missing_imports = true
