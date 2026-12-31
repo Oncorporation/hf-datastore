@@ -259,8 +259,8 @@ def store_issuer_keypair(issuer_id: str, public_key: str, private_key: str, repo
         Exception: If repository operations fail
 
     Example:
-        >>> public_key = "z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK"
-        >>> private_key = "z3u2MQhLnQw7nvJRGJCdKdqfXHV4N7BLKuEGFWnJqsVSdgYv"
+        >>> public_key = "<multibase-public-key>"
+        >>> private_key = "<multibase-private-key>"
         >>> success = store_issuer_keypair("https://example.edu/issuers/565049", public_key, private_key)
         >>> print(f"Keys stored: {success}")
     """
