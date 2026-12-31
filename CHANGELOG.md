@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.2.0.dev0 (2026-12-31)
+## 0.2.0 (2026-12-31)
+
+First public release on PyPI.
 
 - Issuer keys: the Fernet secret now resolves as `configure(issuer_secret=...)`, then `HF_DATASTORE_ISSUER_SECRET` (env, `.env`, TOML), then `SPACE_SIGNING_SECRET` (env, `.env`, TOML). The source is logged at debug level by name only. If neither is set, `store_issuer_keypair` still returns `False` and writes nothing, and the error names both variables. Warning: changing `SPACE_SIGNING_SECRET`, or using a different local value than the Space, makes keys stored under the other value undecryptable.
 

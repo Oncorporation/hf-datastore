@@ -6,7 +6,7 @@ description: Use when reading or writing Hugging Face dataset or Storage Bucket 
 # hf-datastore
 
 Shared, modular Hugging Face storage for Python apps (Wrdler, BattleWords, HexaGrid, Unlimited Music Gen and others).
-Distribution name `hf-datastore`, import name `hf_datastore`. Repo: https://github.com/Oncorporation/hf-datastore. Version in source: `0.2.0.dev0`.
+Distribution name `hf-datastore`, import name `hf_datastore`. Repo: https://github.com/Oncorporation/hf-datastore. Version in source: `0.2.0`.
 
 ## Install
 

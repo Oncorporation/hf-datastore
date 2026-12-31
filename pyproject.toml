@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hf-datastore"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "Modular Hugging Face dataset + Storage Bucket storage for Python apps: batched commits, bucket fallback, sync, encryption, MCP server."
 readme = "README.md"
 requires-python = ">=3.11"
