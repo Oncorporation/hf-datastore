@@ -2,6 +2,8 @@
 
 ## 0.2.0.dev0 (2026-12-31)
 
+- Bucket writes: after a failed write, `bucket.py` checks once with `bucket_info` whether the bucket exists. If it is missing or inaccessible, it logs `Bucket <id> not found (or no access)`. Return values are unchanged. New helper `bucket_exists(bucket_id, token=None) -> bool`.
+
 - Fixed `bucket.py`: a missing or inaccessible bucket (`BucketNotFoundError`) on a JSON read or a listing was treated as a missing file and returned `[]`, so `backend` never fell back to the dataset. It now raises `RepoReadError`. A missing file still returns the empty result.
 - Added opt-in live integration tests in `tests/integration/` (skipped unless `HF_DATASTORE_INTEGRATION=1`; ids from `HF_DATASTORE_IT_DATASET` and `HF_DATASTORE_IT_BUCKET`).
 

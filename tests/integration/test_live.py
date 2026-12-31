@@ -263,3 +263,14 @@ def test_crypto_roundtrip_under_prefix():
     again = dataset._get_json_from_repo(DATASET, lpath)
     assert crypto.issuer_key_format(again) == "fernet"
     assert crypto.decrypt_issuer_private_key(again["encrypted_private_key"]) == "z3u2legacyFake"
+
+
+def test_bad_bucket_upload_returns_false_and_logs_not_found(caplog):
+    bad = "Surn/hf-datastore-it-no-such-bucket-xyz"
+    with caplog.at_level("ERROR", logger="hf_datastore.bucket"):
+        assert bucket.upload_json_to_bucket({"x": 1}, bad, p("never.json")) is False
+        assert bucket.upload_text_to_bucket("x", bad, p("never.txt")) is False
+    assert caplog.text.count(f"Bucket {bad} not found (or no access)") == 2
+    assert bucket.bucket_exists(bad) is False
+    assert bucket.bucket_exists(BUCKET) is True
+    assert not any("never." in x for x in bucket_paths())

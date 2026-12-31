@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from unittest.mock import Mock
 
 import pytest
 
@@ -238,3 +239,99 @@ def test_configure_overrides_env(monkeypatch):
     config.configure(hf_bucket_id=None, hf_repo_id="Surn/Storage")
     # configure() stores the Settings object; None means "not set" only for load_settings overrides
     assert config.get_settings().hf_repo_id == "Surn/Storage"
+
+
+# --- missing bucket on writes -------------------------------------------------
+def _bucket_not_found():
+    from huggingface_hub.utils import BucketNotFoundError
+
+    response = Mock()
+    response.status_code = 404
+    response.headers = {}
+    response.text = "missing"
+    response.request = None
+    try:
+        return BucketNotFoundError("missing", response=response)
+    except TypeError:
+        return BucketNotFoundError("missing")
+
+
+def _with_bucket_info(bucket_api, monkeypatch, outcome):
+    calls = []
+
+    def bucket_info(self, bucket_id, *, token=None):
+        calls.append((bucket_id, token))
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(bucket_api, "bucket_info", bucket_info, raising=False)
+    return calls
+
+
+def test_successful_write_does_not_check_bucket(bucket_api, monkeypatch):
+    from hf_datastore import bucket
+
+    calls = _with_bucket_info(bucket_api, monkeypatch, object())
+    assert bucket.upload_json_to_bucket({"a": 1}, B, "a.json") is True
+    assert calls == []
+
+
+def test_failed_write_to_missing_bucket_logs_not_found(bucket_api, monkeypatch, caplog):
+    from hf_datastore import bucket
+
+    bucket_api.fail = ConnectionError("bare")
+    calls = _with_bucket_info(bucket_api, monkeypatch, _bucket_not_found())
+    with caplog.at_level("ERROR"):
+        assert bucket.upload_json_to_bucket({"a": 1}, "Surn/Nope", "a.json") is False
+        assert bucket.upload_text_to_bucket("x", "Surn/Nope", "a.txt", token="tok") is False
+    assert len(calls) == 2
+    assert calls[1] == ("Surn/Nope", "tok")
+    assert caplog.text.count("Bucket Surn/Nope not found (or no access)") == 2
+    assert "tok" not in caplog.text
+
+
+def test_failed_file_upload_to_missing_bucket(bucket_api, monkeypatch, caplog, tmp_path):
+    from hf_datastore import bucket
+
+    img = tmp_path / "p.png"
+    img.write_bytes(b"png")
+    bucket_api.fail = ConnectionError("bare")
+    _with_bucket_info(bucket_api, monkeypatch, _bucket_not_found())
+    with caplog.at_level("ERROR"):
+        assert bucket.upload_files_to_bucket([str(img)], "Surn/Nope", "f") == []
+        res = bucket.upload_files_to_bucket([str(img)], "Surn/Nope", "f", create_permalink=True)
+    assert isinstance(res, dict) and str(res["response"]).startswith("Upload failed")
+    assert "Bucket Surn/Nope not found (or no access)" in caplog.text
+
+
+def test_failed_write_existing_bucket_keeps_type_log(bucket_api, monkeypatch, caplog):
+    from hf_datastore import bucket
+
+    bucket_api.fail = ConnectionError("down")
+    calls = _with_bucket_info(bucket_api, monkeypatch, object())
+    with caplog.at_level("ERROR"):
+        assert bucket.upload_json_to_bucket({"a": 1}, B, "a.json") is False
+    assert len(calls) == 1
+    assert "not found (or no access)" not in caplog.text
+    assert "ConnectionError" in caplog.text
+
+
+def test_bucket_exists(bucket_api, monkeypatch):
+    from hf_datastore import bucket
+
+    _with_bucket_info(bucket_api, monkeypatch, object())
+    assert bucket.bucket_exists(B) is True
+    _with_bucket_info(bucket_api, monkeypatch, _bucket_not_found())
+    assert bucket.bucket_exists("Surn/Nope") is False
+
+
+def test_missing_bucket_write_uses_write_fallback(monkeypatch, bucket_api, upload_capture, caplog):
+    monkeypatch.setenv("HF_BUCKET_ID", "Surn/Nope")
+    monkeypatch.setenv("HF_DATASTORE_BUCKET_WRITE_FALLBACK", "true")
+    bucket_api.fail = ConnectionError("bare")
+    _with_bucket_info(bucket_api, monkeypatch, _bucket_not_found())
+    with caplog.at_level("ERROR"):
+        assert backend._upload_json_to_repo({"a": 1}, "Surn/Storage", "a.json") is True
+    assert backend.get_resync_paths() == [("Surn/Storage", "a.json")]
+    assert "Bucket Surn/Nope not found (or no access)" in caplog.text

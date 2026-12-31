@@ -20,6 +20,7 @@ from .backend import (
     upload_files_to_repo,
 )
 from .bucket import (
+    bucket_exists,
     bucket_file_url,
     dataset_url_to_path,
     get_files_from_bucket,
@@ -90,6 +91,7 @@ __all__ = [
     "_upload_text_to_repo",
     "backend",
     "bucket",
+    "bucket_exists",
     "bucket_file_url",
     "config",
     "configure",

@@ -33,6 +33,7 @@ except ImportError:  # pragma: no cover
     BucketNotFoundError = EntryNotFoundError  # type: ignore[assignment,misc]
 
 __all__ = [
+    "bucket_exists",
     "bucket_file_url",
     "dataset_url_to_path",
     "get_files_from_bucket",
@@ -81,6 +82,35 @@ def _remove(path: str | None) -> None:
             pass
 
 
+def bucket_exists(bucket_id: str, token: str | None = None) -> bool:
+    """`True` if `bucket_id` exists and the token can see it; `False` if it is missing or inaccessible.
+
+    Other failures of the check (network, 5xx) are raised.
+    """
+    try:
+        _api(token).bucket_info(bucket_id, token=get_token(token))
+        return True
+    except BucketNotFoundError:
+        return False
+
+
+def _log_write_failure(bucket_id: str, error: Exception, token: str | None, fallback_message: str, *args: Any) -> None:
+    """Log a failed bucket write. Only after a failure, check once whether the bucket exists.
+
+    Logs the error type only, never the token or file contents.
+    """
+    missing = isinstance(error, BucketNotFoundError)
+    if not missing:
+        try:
+            missing = not bucket_exists(bucket_id, token)
+        except Exception:
+            missing = False  # the check itself failed: keep the original error
+    if missing:
+        logger.error("Bucket %s not found (or no access)", bucket_id)
+    else:
+        logger.error(fallback_message, *args, type(error).__name__)
+
+
 def _put(bucket_id: str, items: list[Any], token: str | None = None) -> None:
     _api(token).batch_bucket_files(bucket_id, add=items, token=get_token(token))
 
@@ -127,7 +157,7 @@ def upload_files_to_bucket(
         _put(bucket_id, adds)
         response: Any = "bucket upload ok"
     except Exception as e:
-        logger.error("Bucket upload failed: %s", type(e).__name__)
+        _log_write_failure(bucket_id, e, None, "Bucket upload failed: %s")
         return {"response": f"Upload failed: {e}", "permalink": None, "short_permalink": None} if create_permalink else []
 
     base_url_external = f"https://huggingface.co/datasets/{settings.hf_repo_id}/resolve/main/{folder_name}"
@@ -182,7 +212,7 @@ def upload_json_to_bucket(data: Any, bucket_id: str, json_file_name: str) -> boo
         _put(bucket_id, [(payload, json_file_name)])
         return True
     except Exception as e:
-        logger.error("Failed to upload %s to bucket %s: %s", json_file_name, bucket_id, type(e).__name__)
+        _log_write_failure(bucket_id, e, None, "Failed to upload %s to bucket %s: %s", json_file_name, bucket_id)
         return False
 
 
@@ -221,7 +251,7 @@ def upload_text_to_bucket(
         _put(bucket_id, [(payload, file_name)], token)
         return True
     except Exception as e:
-        logger.error("Failed to upload %s to bucket %s: %s", file_name, bucket_id, type(e).__name__)
+        _log_write_failure(bucket_id, e, token, "Failed to upload %s to bucket %s: %s", file_name, bucket_id)
         return False
 
 
