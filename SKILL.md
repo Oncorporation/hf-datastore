@@ -21,7 +21,7 @@ There are no tags yet. Until the first release tag exists, pin a commit instead 
 
 Once published, `pip install hf-datastore` or `uv add hf-datastore`.
 
-Extras: `dotenv` (read `.env`), `mcp` (stdio MCP server), `gradio` (Space mode), `streamlit` (declared, no Streamlit-specific code yet).
+Extras: `dotenv` (read `.env`), `mcp` (stdio MCP server), `gradio` (Space mode), `streamlit` (`hf_datastore.streamlit`: secrets and cached reads).
 
 ```bash
 pip install "hf-datastore[mcp,dotenv] @ git+https://github.com/Oncorporation/hf-datastore.git@<commit>"
@@ -209,6 +209,24 @@ Example MCP client config:
 `HF_TOKEN` must also be available to the server process.
 
 Gradio Space mode: `build_gradio_app()` returns a Gradio Blocks app with the same tools. Launch it with `mcp_server=True` (needs the `gradio` extra). Keep the Space private or require a bearer token, and store `HF_TOKEN` as a Space secret.
+
+## Streamlit
+
+`hf_datastore.streamlit` needs the `streamlit` extra. It imports Streamlit lazily; if Streamlit is missing, calls raise `ImportError` suggesting `pip install hf-datastore[streamlit]`.
+
+- `configure_from_secrets(keys=None, prefix=None, override=False) -> tuple[str, ...]`: copies known keys from `st.secrets` into `os.environ`, once per process (`st.cache_resource`). Existing env vars are kept unless `override=True`. Precedence stays explicit args > `configure()` > env. `prefix` names a secrets section. Missing `secrets.toml` does nothing. Returns the names set, never values.
+- Cached reads (`st.cache_data`), same signatures and return shapes as the backend functions, plus keyword-only `ttl` (default `HF_DATASTORE_STREAMLIT_CACHE_TTL`, 300 s): `cached_get_json`, `cached_get_text` (its `token` is not part of the cache key), `cached_list_folders`, `cached_list_files_in_folder`, `cached_get_files` (caches bytes, returns a new temp path each call). `RepoReadError` is not cached.
+- `clear_cache(functions=None)`: clear all cached reads or the named functions. Backend writes do not clear the cache; call it after a write that changes cached data, or use `write_json_and_clear(data, repo_id, json_file_name, repo_type="dataset")` / `write_text_and_clear(text, repo_id, file_name, repo_type="dataset", commit_message=None, token=None)`.
+- `safe_get_json(repo_id, json_file_name, repo_type="dataset", default=None, *, cached=True, message=None)`: returns `default` and shows `st.warning` on `RepoReadError`.
+- Do not use cached reads for read-modify-write paths.
+- Write queue: the JSON, listing and file cached reads bypass the cache when the queue holds that path or folder, so queued writes are not hidden.
+
+```python
+from hf_datastore import streamlit as hst
+
+hst.configure_from_secrets()
+board = hst.safe_get_json("Surn/Storage", "wrdler/players.json", default={})
+```
 
 ## Migrating a project from a copied storage.py
 

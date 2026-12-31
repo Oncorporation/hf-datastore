@@ -79,6 +79,17 @@ print(migrate_issuer_keys(dry_run=False))  # re-encrypt legacy keys
 
 Local stdio (`hf-datastore-mcp`) trusts the local process by default. Set `HF_DATASTORE_MCP_TRUST_LOCAL=false` (alias `HF_STORAGE_MCP_TRUST_LOCAL`) to require the bearer token there too. HTTP/SSE transports and the Gradio Space mode always require the bearer token for private-dataset tools, and `HF_DATASTORE_MCP_AUTH_TOKEN` must be set there.
 
+## Streamlit
+
+`hf_datastore.streamlit` (extra `streamlit`) loads settings from `st.secrets` and caches reads. Streamlit is imported only when one of its functions is called; if it is missing, the call raises `ImportError` suggesting `pip install hf-datastore[streamlit]`.
+
+- `configure_from_secrets(keys=None, prefix=None, override=False)` copies known keys from `st.secrets` into `os.environ`, once per process (`st.cache_resource`). It does not overwrite env vars that are already set unless `override=True`, so explicit arguments, `configure()` and existing env vars keep precedence. A missing `secrets.toml` does nothing. Values are never logged.
+- Cached reads with `st.cache_data`: `cached_get_json`, `cached_get_text`, `cached_list_folders`, `cached_list_files_in_folder`, `cached_get_files`. They have the same signatures and return shapes as the backend functions, plus a keyword-only `ttl` (default `HF_DATASTORE_STREAMLIT_CACHE_TTL`, 300 seconds). The `token` argument of `cached_get_text` is not part of the cache key. `cached_get_files` caches the bytes and returns a new temp file path on each call. Errors are not cached.
+- `clear_cache(functions=None)` clears all cached reads or only the named ones. Backend writes never clear the cache; call it after a write that changes a cached file or listing, or use `write_json_and_clear` / `write_text_and_clear`.
+- `safe_get_json(..., default=None)` returns `default` and shows `st.warning` on `RepoReadError`.
+- Never use the cached reads for read-modify-write paths; read those with the uncached backend functions.
+- Write queue: `cached_get_json`, `cached_list_folders`, `cached_list_files_in_folder` and `cached_get_files` bypass the cache when the queue holds the path (or anything under the listed folder), so queued writes stay visible. `cached_get_text` does not need this, because text writes are not queued.
+
 ## Install and develop
 
 ```bash
