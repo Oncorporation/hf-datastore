@@ -7,6 +7,14 @@ Shared, modular Hugging Face storage package for Charles Fettinger's projects (W
 
 Status: version `0.2.1`, published on PyPI as `hf-datastore`. Distribution name `hf-datastore`, import name `hf_datastore`. Repository: https://github.com/Oncorporation/hf-datastore
 
+## How it works
+
+![hf-datastore data flow](https://raw.githubusercontent.com/Oncorporation/hf-datastore/master/images/hf_datastore_dataflow.gif)
+
+hf-datastore runs inside your app. Mobile and web clients call your app's API, and AI agents call the optional MCP server. Both go through one backend selector, which sends writes to the write queue (batched into one dataset commit), to the Storage Bucket when `HF_BUCKET_ID` is set, or to the private dataset by default and as the fallback. The public dataset is read-only. Sync seeds or repairs the bucket from the private dataset and takes a daily snapshot back. Crypto (Fernet) and the URL shortener are helpers the selector uses.
+
+Static version: [images/hf_datastore_architecture.png](https://github.com/Oncorporation/hf-datastore/blob/master/images/hf_datastore_architecture.png)
+
 ## For AI agents
 
 [SKILL.md](SKILL.md) explains how AI agents and harnesses (Claude Code, Cursor, Codex, Grok Bot, Hermes, MCP clients) install, configure and use hf-datastore.
@@ -36,10 +44,6 @@ Status: version `0.2.1`, published on PyPI as `hf-datastore`. Distribution name 
 `import hf_datastore` gives the routed functions. Use `hf_datastore.dataset` or `hf_datastore.bucket` to call one backend directly.
 
 ## Backend selection
-
-![hf-datastore data flow](https://raw.githubusercontent.com/Oncorporation/hf-datastore/master/images/hf_datastore_dataflow.gif)
-
-Static version: [images/hf_datastore_architecture.png](https://github.com/Oncorporation/hf-datastore/blob/master/images/hf_datastore_architecture.png)
 
 For calls whose `repo_id` equals `HF_REPO_ID`:
 
