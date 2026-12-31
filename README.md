@@ -1,5 +1,8 @@
 # hf-datastore
 
+![hf-datastore](https://raw.githubusercontent.com/Oncorporation/hf-datastore/master/images/hf_datastore.png)
+
+
 Shared, modular Hugging Face storage package for Charles Fettinger's projects (Wrdler, BattleWords, HexaGrid, Unlimited Music Gen and others).
 
 Status: first local draft, version `0.2.0.dev0`. Not published. Distribution name `hf-datastore`, import name `hf_datastore`. Repository: https://github.com/Oncorporation/hf-datastore
