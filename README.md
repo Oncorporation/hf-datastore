@@ -112,3 +112,11 @@ Keep a thin `modules/storage.py` shim in the project that re-exports from `hf_da
 Package settings use the `HF_DATASTORE_*` prefix: `HF_DATASTORE_BUCKET_FALLBACK`, `HF_DATASTORE_BUCKET_WRITE_FALLBACK`, `HF_DATASTORE_MAX_WRITE_BYTES`, `HF_DATASTORE_ENV_FILE`, `HF_DATASTORE_CONFIG`, `HF_DATASTORE_MCP_PRIVATE_REPO`, `HF_DATASTORE_MCP_PUBLIC_REPO`, `HF_DATASTORE_MCP_AUTH_TOKEN`, `HF_DATASTORE_MCP_PATH_PREFIXES`, `HF_DATASTORE_MCP_TRUST_LOCAL`. The TOML section is `[tool.hf_datastore]` (or `[hf_datastore]` in `hf_datastore.toml`). The earlier `HF_STORAGE_*` names, `hf_storage.toml` and `[tool.hf_storage]` are still read when the new name is not set.
 
 License: MIT.
+
+## Releasing
+
+Releases go to PyPI through `.github/workflows/release.yml` with PyPI trusted publishing (no token stored).
+
+1. One-time: on PyPI, add a pending publisher for project `hf-datastore` (owner `Oncorporation`, repository `hf-datastore`, workflow `release.yml`, environment `pypi`).
+2. Set the same version in `pyproject.toml` and `src/hf_datastore/__init__.py`, and update `CHANGELOG.md`.
+3. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`. The workflow checks that the tag matches the version, runs lint, type checks and tests, builds, and publishes.

@@ -1,0 +1,54 @@
+name: Release
+
+# Publishes hf-datastore to PyPI when a version tag (v*) is pushed.
+# Uses PyPI trusted publishing (OIDC); no API token is stored in the repo.
+# One-time setup on PyPI: add a pending publisher with project "hf-datastore",
+# owner "Oncorporation", repository "hf-datastore", workflow "release.yml",
+# environment "pypi".
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Check tag matches package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version=$(uv run --no-project python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          init=$(grep -Po '__version__ = "\K[^"]+' src/hf_datastore/__init__.py)
+          echo "tag=$tag pyproject=$version __init__=$init"
+          test "$tag" = "$version" && test "$tag" = "$init"
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run pytest
+      - run: uv build
+      - name: Check distributions
+        run: uvx twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/hf-datastore/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
