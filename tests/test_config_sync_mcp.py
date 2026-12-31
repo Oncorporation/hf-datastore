@@ -4,9 +4,9 @@ import os
 
 import pytest
 
-from hf_storage import config, sync
-from hf_storage.config import UnsafePathError, load_settings, parse_bool, validate_path
-from hf_storage.mcp_server import NotAllowed, StorageTools
+from hf_datastore import config, sync
+from hf_datastore.config import UnsafePathError, load_settings, parse_bool, validate_path
+from hf_datastore.mcp_server import NotAllowed, StorageTools
 
 
 @pytest.mark.parametrize("value,expected", [("true", True), ("1", True), ("YES", True), ("false", False), ("0", False), ("no", False), ("", False)])
@@ -16,7 +16,7 @@ def test_parse_bool(value, expected):
 
 def test_precedence_env_over_toml_and_configure_over_env(tmp_path, monkeypatch):
     monkeypatch.delenv("HF_REPO_ID")
-    (tmp_path / "pyproject.toml").write_text('[tool.hf_storage]\nhf_repo_id = "toml/repo"\nshortener_json_file = "t.json"\n')
+    (tmp_path / "pyproject.toml").write_text('[tool.hf_datastore]\nhf_repo_id = "toml/repo"\nshortener_json_file = "t.json"\n')
     assert load_settings().hf_repo_id == "toml/repo"
     assert load_settings().shortener_json_file == "t.json"
     monkeypatch.setenv("HF_REPO_ID", "env/repo")
@@ -30,10 +30,10 @@ def test_precedence_env_over_toml_and_configure_over_env(tmp_path, monkeypatch):
 
 def test_dotenv_between_env_and_toml(tmp_path, monkeypatch):
     monkeypatch.delenv("HF_REPO_ID")
-    (tmp_path / "pyproject.toml").write_text('[tool.hf_storage]\nhf_repo_id = "toml/repo"\nHF_BUCKET_ID = "toml/bucket"\n')
+    (tmp_path / "pyproject.toml").write_text('[tool.hf_datastore]\nhf_repo_id = "toml/repo"\nHF_BUCKET_ID = "toml/bucket"\n')
     env_file = tmp_path / "custom.env"
     env_file.write_text("HF_REPO_ID=dotenv/repo\n")
-    monkeypatch.setenv("HF_STORAGE_ENV_FILE", str(env_file))
+    monkeypatch.setenv("HF_DATASTORE_ENV_FILE", str(env_file))
     s = load_settings()
     assert s.hf_repo_id == "dotenv/repo"
     assert s.hf_bucket_id == "toml/bucket"
@@ -153,7 +153,7 @@ def test_mcp_rejects_other_repos_and_unsafe_paths(tools):
 
 
 def test_mcp_writes_only_private_with_auth(tools, monkeypatch):
-    from hf_storage import backend
+    from hf_datastore import backend
 
     calls = []
     monkeypatch.setattr(backend, "_upload_json_to_repo", lambda data, repo, path, *a: calls.append((repo, path)) or True)

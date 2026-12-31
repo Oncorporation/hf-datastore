@@ -5,8 +5,8 @@ import logging
 
 import pytest
 
-from hf_storage import backend, bucket, config
-from hf_storage.errors import RepoReadError
+from hf_datastore import backend, bucket, config
+from hf_datastore.errors import RepoReadError
 
 B = "Surn/wrdler-storage"
 
@@ -155,7 +155,7 @@ def test_bucket_missing_file_does_not_fall_back(monkeypatch, hub, bucket_api):
 
 def test_bucket_fallback_disabled(monkeypatch, hub, bucket_api):
     monkeypatch.setenv("HF_BUCKET_ID", B)
-    monkeypatch.setenv("HF_STORAGE_BUCKET_FALLBACK", "false")
+    monkeypatch.setenv("HF_DATASTORE_BUCKET_FALLBACK", "false")
     bucket_api.fail = ConnectionError("down")
     with pytest.raises(RepoReadError):
         backend._get_json_from_repo("Surn/Storage", "a.json")
@@ -210,7 +210,7 @@ def test_bucket_write_failure_returns_false_by_default(monkeypatch, bucket_api):
 
 def test_bucket_write_fallback_records_resync(monkeypatch, bucket_api, upload_capture):
     monkeypatch.setenv("HF_BUCKET_ID", B)
-    monkeypatch.setenv("HF_STORAGE_BUCKET_WRITE_FALLBACK", "true")
+    monkeypatch.setenv("HF_DATASTORE_BUCKET_WRITE_FALLBACK", "true")
     bucket_api.fail = ConnectionError("down")
     assert backend._upload_json_to_repo({"a": 1}, "Surn/Storage", "a.json") is True
     assert backend.get_resync_paths() == [("Surn/Storage", "a.json")]
@@ -218,7 +218,7 @@ def test_bucket_write_fallback_records_resync(monkeypatch, bucket_api, upload_ca
 
 @pytest.fixture
 def upload_capture(monkeypatch):
-    from hf_storage import dataset
+    from hf_datastore import dataset
 
     calls = []
 

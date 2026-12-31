@@ -2,9 +2,12 @@
 
 Precedence, highest first: explicit arguments to :func:`load_settings`,
 :func:`configure`, environment variables, a ``.env`` file (read with
-python-dotenv if installed; path from ``HF_STORAGE_ENV_FILE``, default
-``./.env``), an optional TOML file (``HF_STORAGE_CONFIG``, or
-``[tool.hf_storage]`` in ``./pyproject.toml``), then defaults.
+python-dotenv if installed; path from ``HF_DATASTORE_ENV_FILE``, default
+``./.env``), an optional TOML file (``HF_DATASTORE_CONFIG``, or
+``[tool.hf_datastore]`` in ``./pyproject.toml``), then defaults.
+
+The earlier names ``HF_STORAGE_*``, ``hf_storage.toml`` and ``[tool.hf_storage]``
+are still read as aliases when the ``HF_DATASTORE_*`` name is not set.
 
 Tokens are never logged or written anywhere by this module.
 """
@@ -95,17 +98,17 @@ _ENV_MAP: dict[str, tuple[tuple[str, ...], str]] = {
     "dataset_write_cache": (("HF_DATASET_WRITE_CACHE",), "bool"),
     "write_cache_flush_seconds": (("HF_DATASET_WRITE_CACHE_FLUSH_SECONDS",), "float"),
     "write_cache_max_files": (("HF_DATASET_WRITE_CACHE_MAX_FILES",), "int"),
-    "bucket_fallback": (("HF_STORAGE_BUCKET_FALLBACK",), "bool"),
-    "bucket_write_fallback": (("HF_STORAGE_BUCKET_WRITE_FALLBACK",), "bool"),
+    "bucket_fallback": (("HF_DATASTORE_BUCKET_FALLBACK", "HF_STORAGE_BUCKET_FALLBACK"), "bool"),
+    "bucket_write_fallback": (("HF_DATASTORE_BUCKET_WRITE_FALLBACK", "HF_STORAGE_BUCKET_WRITE_FALLBACK"), "bool"),
     "shortener_json_file": (("SHORTENER_JSON_FILE",), "str"),
     "upload_file_types": (("UPLOAD_FILE_TYPES",), "tuple"),
     "permalink_viewer_url": (("PERMALINK_VIEWER_URL",), "str"),
     "tmpdir": (("TMPDIR",), "str"),
-    "max_write_bytes": (("HF_STORAGE_MAX_WRITE_BYTES",), "int"),
-    "mcp_private_repo": (("HF_STORAGE_MCP_PRIVATE_REPO",), "str"),
-    "mcp_public_repo": (("HF_STORAGE_MCP_PUBLIC_REPO",), "str"),
-    "mcp_auth_token": (("HF_STORAGE_MCP_AUTH_TOKEN",), "str"),
-    "mcp_path_prefixes": (("HF_STORAGE_MCP_PATH_PREFIXES",), "tuple"),
+    "max_write_bytes": (("HF_DATASTORE_MAX_WRITE_BYTES", "HF_STORAGE_MAX_WRITE_BYTES"), "int"),
+    "mcp_private_repo": (("HF_DATASTORE_MCP_PRIVATE_REPO", "HF_STORAGE_MCP_PRIVATE_REPO"), "str"),
+    "mcp_public_repo": (("HF_DATASTORE_MCP_PUBLIC_REPO", "HF_STORAGE_MCP_PUBLIC_REPO"), "str"),
+    "mcp_auth_token": (("HF_DATASTORE_MCP_AUTH_TOKEN", "HF_STORAGE_MCP_AUTH_TOKEN"), "str"),
+    "mcp_path_prefixes": (("HF_DATASTORE_MCP_PATH_PREFIXES", "HF_STORAGE_MCP_PATH_PREFIXES"), "tuple"),
 }
 
 _configured: Settings | None = None
@@ -160,7 +163,7 @@ def _from_mapping(values: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _read_dotenv(environ: Mapping[str, str]) -> dict[str, Any]:
-    path = environ.get("HF_STORAGE_ENV_FILE", ".env")
+    path = environ.get("HF_DATASTORE_ENV_FILE") or environ.get("HF_STORAGE_ENV_FILE", ".env")
     if not Path(path).is_file():
         return {}
     try:
@@ -172,8 +175,8 @@ def _read_dotenv(environ: Mapping[str, str]) -> dict[str, Any]:
 
 
 def _read_toml(environ: Mapping[str, str]) -> dict[str, Any]:
-    explicit = environ.get("HF_STORAGE_CONFIG")
-    candidates = [explicit] if explicit else ["hf_storage.toml", "pyproject.toml"]
+    explicit = environ.get("HF_DATASTORE_CONFIG") or environ.get("HF_STORAGE_CONFIG")
+    candidates = [explicit] if explicit else ["hf_datastore.toml", "hf_storage.toml", "pyproject.toml"]
     for cand in candidates:
         if not cand or not Path(cand).is_file():
             continue
@@ -184,9 +187,14 @@ def _read_toml(environ: Mapping[str, str]) -> dict[str, Any]:
             logger.warning("Could not read TOML config %s", cand)
             continue
         if explicit and Path(cand).name != "pyproject.toml":
-            section = data.get("hf_storage", data.get("tool", {}).get("hf_storage", data))
+            tool = data.get("tool", {})
+            section = (
+                data.get("hf_datastore") or data.get("hf_storage")
+                or tool.get("hf_datastore") or tool.get("hf_storage") or data
+            )
         else:
-            section = data.get("tool", {}).get("hf_storage", {})
+            tool = data.get("tool", {})
+            section = tool.get("hf_datastore") or tool.get("hf_storage", {})
         if isinstance(section, dict) and section:
             # TOML keys may be field names or environment variable names.
             normalized: dict[str, Any] = {}

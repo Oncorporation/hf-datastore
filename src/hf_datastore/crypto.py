@@ -11,7 +11,7 @@ deprecated. They stay unchanged because `store_issuer_keypair` still writes
 (and `get_issuer_keypair` still reads) the existing `basic_xor` format; moving
 issuer keys to Fernet needs a data migration and is an open decision.
 
-Issuer storage goes through :mod:`hf_storage.backend`, so it follows the
+Issuer storage goes through :mod:`hf_datastore.backend`, so it follows the
 selected backend.
 """
 

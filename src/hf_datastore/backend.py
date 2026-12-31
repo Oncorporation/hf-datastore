@@ -12,10 +12,10 @@ Any other repo (for example `Surn/WordLists`) always uses the dataset.
 
 Bucket failure fallback: if a bucket read or listing fails (network, auth,
 outage, 5xx), the same path is read from the dataset and a warning is logged
-(`HF_STORAGE_BUCKET_FALLBACK`, default true). A file that is merely missing in
+(`HF_DATASTORE_BUCKET_FALLBACK`, default true). A file that is merely missing in
 the bucket returns the normal empty result and does not fall back. A failed
 bucket write returns the normal failure value, unless
-`HF_STORAGE_BUCKET_WRITE_FALLBACK=true`: then it is written to the dataset and
+`HF_DATASTORE_BUCKET_WRITE_FALLBACK=true`: then it is written to the dataset and
 the path is recorded for `sync.replay_resync`.
 """
 

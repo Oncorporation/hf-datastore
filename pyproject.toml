@@ -3,13 +3,27 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "hf-storage"
+name = "hf-datastore"
 version = "0.2.0.dev0"
-description = "Modular Hugging Face dataset and Storage Bucket storage helpers shared by Wrdler, BattleWords, HexaGrid, Unlimited Music Gen and others."
+description = "Modular Hugging Face dataset + Storage Bucket storage for Python apps: batched commits, bucket fallback, sync, encryption, MCP server."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Proprietary" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Charles Fettinger" }]
+keywords = ["huggingface", "hugging-face-hub", "dataset", "storage-bucket", "storage", "mcp", "encryption"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: System :: Filesystems",
+]
 dependencies = [
     "huggingface_hub>=2.5",
     "cryptography>=42",
@@ -21,8 +35,14 @@ mcp = ["mcp>=1.2"]
 gradio = ["gradio>=5"]
 streamlit = ["streamlit>=1.30"]
 
+[project.urls]
+Homepage = "https://github.com/Oncorporation/hf-datastore"
+Repository = "https://github.com/Oncorporation/hf-datastore"
+Issues = "https://github.com/Oncorporation/hf-datastore/issues"
+Changelog = "https://github.com/Oncorporation/hf-datastore/blob/main/CHANGELOG.md"
+
 [project.scripts]
-hf-storage-mcp = "hf_storage.mcp_server:main"
+hf-datastore-mcp = "hf_datastore.mcp_server:main"
 
 [dependency-groups]
 dev = [
@@ -33,7 +53,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/hf_storage"]
+packages = ["src/hf_datastore"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -49,16 +69,16 @@ select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 # Ported legacy code keeps its original annotations, formatting and long lines.
-"src/hf_storage/dataset.py" = ["UP", "E501"]
-"src/hf_storage/crypto.py" = ["UP", "E501"]
-"src/hf_storage/shortener.py" = ["UP", "E501"]
-"src/hf_storage/permalink.py" = ["UP", "E501"]
-"src/hf_storage/bucket.py" = ["E501"]
-"src/hf_storage/backend.py" = ["UP"]
+"src/hf_datastore/dataset.py" = ["UP", "E501"]
+"src/hf_datastore/crypto.py" = ["UP", "E501"]
+"src/hf_datastore/shortener.py" = ["UP", "E501"]
+"src/hf_datastore/permalink.py" = ["UP", "E501"]
+"src/hf_datastore/bucket.py" = ["E501"]
+"src/hf_datastore/backend.py" = ["UP"]
 "tests/*" = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"
-files = ["src/hf_storage"]
+files = ["src/hf_datastore"]
 warn_unused_ignores = true
 ignore_missing_imports = true

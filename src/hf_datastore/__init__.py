@@ -1,7 +1,7 @@
 """Shared, modular Hugging Face storage package.
 
 Caller-facing storage functions are the routed versions from
-:mod:`hf_storage.backend`, with the same names, signatures and return shapes as
+:mod:`hf_datastore.backend`, with the same names, signatures and return shapes as
 Wrdler `wrdler/modules/storage.py` 0.1.10.
 """
 

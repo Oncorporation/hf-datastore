@@ -7,10 +7,10 @@ import logging
 import pytest
 from huggingface_hub.utils import EntryNotFoundError
 
-import hf_storage
+import hf_datastore
 from conftest import repo_not_found
-from hf_storage import backend, config, dataset
-from hf_storage.errors import RepoReadError
+from hf_datastore import backend, config, dataset
+from hf_datastore.errors import RepoReadError
 
 LEGACY_SIGNATURES = {
     "upload_files_to_repo": "(files: 'List[Any]', repo_id: 'str', folder_name: 'str', create_permalink: 'bool' = False, repo_type: 'str' = 'dataset', permalink_viewer_url: 'str' = 'surn-3d-viewer.hf.space') -> 'Union[Dict[str, Any], List[Tuple[Any, str]]]'",
@@ -36,11 +36,11 @@ LEGACY_SIGNATURES = {
 
 @pytest.mark.parametrize("name", sorted(LEGACY_SIGNATURES))
 def test_public_signatures_match_legacy(name):
-    assert str(inspect.signature(getattr(hf_storage, name))) == LEGACY_SIGNATURES[name]
+    assert str(inspect.signature(getattr(hf_datastore, name))) == LEGACY_SIGNATURES[name]
 
 
 def test_version():
-    assert hf_storage.__version__ == "0.2.0.dev0"
+    assert hf_datastore.__version__ == "0.2.0.dev0"
 
 
 # --- dataset error mapping -------------------------------------------------

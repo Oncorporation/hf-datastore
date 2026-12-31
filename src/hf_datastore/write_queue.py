@@ -113,7 +113,7 @@ class WriteQueue:
                     repo_id=rid,
                     repo_type=rtype,
                     operations=ops,
-                    commit_message=f"hf_storage write queue: {len(ops)} file(s)",
+                    commit_message=f"hf_datastore write queue: {len(ops)} file(s)",
                 )
                 logger.info("Write queue committed %d file(s) to %s", len(ops), rid)
             except Exception as e:
@@ -163,7 +163,7 @@ class WriteQueue:
         with self._lock:
             if self._thread is None or not self._thread.is_alive():
                 self._stop.clear()
-                self._thread = threading.Thread(target=self._run, name="hf_storage-write-queue", daemon=True)
+                self._thread = threading.Thread(target=self._run, name="hf_datastore-write-queue", daemon=True)
                 self._thread.start()
 
     def _atexit(self) -> None:

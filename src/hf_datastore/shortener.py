@@ -3,9 +3,9 @@
 Port of `gen_full_url`, `_generate_short_id`, `_find_url_in_json` and
 `_add_url_to_json` from Wrdler `wrdler/modules/storage.py` 0.1.10.
 
-The JSON helpers are looked up on :mod:`hf_storage.backend` at call time, so
+The JSON helpers are looked up on :mod:`hf_datastore.backend` at call time, so
 shortener reads and writes follow the selected backend (dataset, write queue or
-bucket). `upload_files_to_repo` in :mod:`hf_storage.dataset` uses
+bucket). `upload_files_to_repo` in :mod:`hf_datastore.dataset` uses
 `gen_full_url_dataset` instead, which stays on the dataset.
 """
 
@@ -109,7 +109,7 @@ def gen_full_url(short_url=None, full_url=None, repo_id=None, repo_type="dataset
     return "error_unhandled_case", None # Should not be reached
 
 
-_use_dataset: contextvars.ContextVar[bool] = contextvars.ContextVar("hf_storage_shortener_dataset", default=False)
+_use_dataset: contextvars.ContextVar[bool] = contextvars.ContextVar("hf_datastore_shortener_dataset", default=False)
 
 
 def _json_reader():

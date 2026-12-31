@@ -2,15 +2,15 @@
 
 Port of Wrdler ``wrdler/modules/storage.py`` version 0.1.10 (the dataset read,
 write, upload and listing helpers). Behavior and error contract are unchanged.
-There is no routing logic here: :mod:`hf_storage.backend` decides which backend
+There is no routing logic here: :mod:`hf_datastore.backend` decides which backend
 a call uses and calls these functions directly.
 
 Changes from the copied module:
-- Settings come from :mod:`hf_storage.config` instead of ``wrdler.modules.constants``.
-- ``RepoReadError`` and ``STORAGE_UNAVAILABLE_USER_MSG`` live in :mod:`hf_storage.errors`.
+- Settings come from :mod:`hf_datastore.config` instead of ``wrdler.modules.constants``.
+- ``RepoReadError`` and ``STORAGE_UNAVAILABLE_USER_MSG`` live in :mod:`hf_datastore.errors`.
 - The library no longer calls ``logging.basicConfig``.
 - ``upload_files_to_repo`` calls the permalink and shortener helpers through lazy
-  imports (they live in :mod:`hf_storage.permalink` and :mod:`hf_storage.shortener`).
+  imports (they live in :mod:`hf_datastore.permalink` and :mod:`hf_datastore.shortener`).
 """
 
 from __future__ import annotations

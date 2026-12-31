@@ -1,4 +1,4 @@
-"""Error classes shared by every hf_storage module."""
+"""Error classes shared by every hf_datastore module."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ class StorageWriteError(Exception):
 
 
 class UnsafePathError(ValueError):
-    """A repo path failed validation (see :func:`hf_storage.config.validate_path`)."""
+    """A repo path failed validation (see :func:`hf_datastore.config.validate_path`)."""
 
 
 STORAGE_UNAVAILABLE_USER_MSG = "Couldn't reach storage, try again"

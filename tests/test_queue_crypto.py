@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from hf_storage import backend, crypto, permalink, shortener, write_queue
-from hf_storage.write_queue import get_queue
+from hf_datastore import backend, crypto, permalink, shortener, write_queue
+from hf_datastore.write_queue import get_queue
 
 SALT = b"test-salt"
 INFO = b"test purpose v1"
@@ -95,7 +95,7 @@ def test_other_repo_not_queued(queue_mode, monkeypatch):
 
 def test_max_files_setting(queue_mode, monkeypatch):
     monkeypatch.setenv("HF_DATASET_WRITE_CACHE_MAX_FILES", "2")
-    from hf_storage import config
+    from hf_datastore import config
 
     assert config.get_settings().write_cache_max_files == 2
 

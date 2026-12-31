@@ -1,8 +1,8 @@
-# hf-storage
+# hf-datastore
 
 Shared, modular Hugging Face storage package for Charles Fettinger's projects (Wrdler, BattleWords, HexaGrid, Unlimited Music Gen and others).
 
-Status: first local draft, version `0.2.0.dev0`. Not published; no GitHub repo yet. The package name and repo name are still to be decided.
+Status: first local draft, version `0.2.0.dev0`. Not published. Distribution name `hf-datastore`, import name `hf_datastore`. Repository: https://github.com/Oncorporation/hf-datastore
 
 ## Origin
 
@@ -26,7 +26,7 @@ Status: first local draft, version `0.2.0.dev0`. Not published; no GitHub repo y
 | `sync.py` | `sync_bucket_from_dataset`, `snapshot_bucket_to_dataset`, `verify_sync`, `replay_resync`. |
 | `mcp_server.py` | Optional MCP server (stdio or Gradio Space), allowlist of one private and one public dataset. |
 
-`import hf_storage` gives the routed functions. Use `hf_storage.dataset` or `hf_storage.bucket` to call one backend directly.
+`import hf_datastore` gives the routed functions. Use `hf_datastore.dataset` or `hf_datastore.bucket` to call one backend directly.
 
 ## Backend selection
 
@@ -38,7 +38,7 @@ For calls whose `repo_id` equals `HF_REPO_ID`:
 
 Any other repo (for example `Surn/WordLists`) always uses the dataset.
 
-Bucket reads that fail (network, auth, outage) fall back to the dataset (`HF_STORAGE_BUCKET_FALLBACK`, default true). A file that is merely missing in the bucket returns the normal empty result and does not fall back. A failed bucket write returns the normal failure value unless `HF_STORAGE_BUCKET_WRITE_FALLBACK=true`, which writes to the dataset and records the path for `sync.replay_resync`.
+Bucket reads that fail (network, auth, outage) fall back to the dataset (`HF_DATASTORE_BUCKET_FALLBACK`, default true). A file that is merely missing in the bucket returns the normal empty result and does not fall back. A failed bucket write returns the normal failure value unless `HF_DATASTORE_BUCKET_WRITE_FALLBACK=true`, which writes to the dataset and records the path for `sync.replay_resync`.
 
 ## Install and develop
 
@@ -53,4 +53,10 @@ Extras: `dotenv`, `mcp`, `gradio`, `streamlit`.
 
 ## Migrating a project
 
-Keep a thin `modules/storage.py` shim in the project that re-exports from `hf_storage`, and pass project constants through `hf_storage.configure(Settings(...))` or environment variables. Tests that monkeypatch `storage.hf_hub_download` on the shim must patch `hf_storage.dataset.hf_hub_download` instead.
+Keep a thin `modules/storage.py` shim in the project that re-exports from `hf_datastore`, and pass project constants through `hf_datastore.configure(Settings(...))` or environment variables. Tests that monkeypatch `storage.hf_hub_download` on the shim must patch `hf_datastore.dataset.hf_hub_download` instead.
+
+## Configuration names
+
+Package settings use the `HF_DATASTORE_*` prefix: `HF_DATASTORE_BUCKET_FALLBACK`, `HF_DATASTORE_BUCKET_WRITE_FALLBACK`, `HF_DATASTORE_MAX_WRITE_BYTES`, `HF_DATASTORE_ENV_FILE`, `HF_DATASTORE_CONFIG`, `HF_DATASTORE_MCP_PRIVATE_REPO`, `HF_DATASTORE_MCP_PUBLIC_REPO`, `HF_DATASTORE_MCP_AUTH_TOKEN`, `HF_DATASTORE_MCP_PATH_PREFIXES`, `HF_DATASTORE_MCP_TRUST_LOCAL`. The TOML section is `[tool.hf_datastore]` (or `[hf_datastore]` in `hf_datastore.toml`). The earlier `HF_STORAGE_*` names, `hf_storage.toml` and `[tool.hf_storage]` are still read when the new name is not set.
+
+License: MIT.

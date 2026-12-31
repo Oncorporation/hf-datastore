@@ -1,16 +1,16 @@
 """Optional MCP server for the storage package (extra `mcp`, or `gradio` for a Space).
 
-Allowlist: one private dataset (`HF_STORAGE_MCP_PRIVATE_REPO`, default the
+Allowlist: one private dataset (`HF_DATASTORE_MCP_PRIVATE_REPO`, default the
 configured `HF_REPO_ID`, for example `Surn/Storage`) and one public dataset
-(`HF_STORAGE_MCP_PUBLIC_REPO`, default `HF_REPO_ID_PUBLIC`, for example
+(`HF_DATASTORE_MCP_PUBLIC_REPO`, default `HF_REPO_ID_PUBLIC`, for example
 `Surn/WordLists`). No arbitrary repo ids.
 
 - Public dataset: read-only (`list_folder`, `read_json`, `read_text`, `file_url`).
 - Private dataset: `read_*`, `write_json`, `write_text`, `list_*`, `sync_status`; requires auth.
 
 Auth: a caller is authenticated when it presents the bearer token configured as
-`HF_STORAGE_MCP_AUTH_TOKEN`. Over stdio (`hf-storage-mcp`) the local process is
-trusted only if `HF_STORAGE_MCP_TRUST_LOCAL=true`. On a Space, keep the Space
+`HF_DATASTORE_MCP_AUTH_TOKEN`. Over stdio (`hf-datastore-mcp`) the local process is
+trusted only if `HF_DATASTORE_MCP_TRUST_LOCAL=true`. On a Space, keep the Space
 private or require the bearer token header.
 
 The tool functions (`StorageTools`) do not depend on the MCP SDK, so they can be
@@ -138,7 +138,8 @@ class StorageTools:
 
 def _local_token() -> str | None:
     """stdio: trust the local process only when explicitly enabled."""
-    if os.getenv("HF_STORAGE_MCP_TRUST_LOCAL", "").strip().lower() in ("true", "1", "yes"):
+    trust = os.getenv("HF_DATASTORE_MCP_TRUST_LOCAL") or os.getenv("HF_STORAGE_MCP_TRUST_LOCAL", "")
+    if trust.strip().lower() in ("true", "1", "yes"):
         return get_settings().mcp_auth_token
     return None
 
@@ -148,10 +149,10 @@ def build_mcp_server(tools: StorageTools | None = None) -> Any:
     try:
         from mcp.server.fastmcp import FastMCP
     except ImportError as e:  # pragma: no cover
-        raise ImportError("Install hf-storage[mcp] to run the MCP server") from e
+        raise ImportError("Install hf-datastore[mcp] to run the MCP server") from e
 
     t = tools or StorageTools()
-    server = FastMCP("hf-storage")
+    server = FastMCP("hf-datastore")
 
     @server.tool()
     def list_folder(repo: str = "public", path: str = "") -> dict[str, list[str]]:
@@ -196,7 +197,7 @@ def build_gradio_app(tools: StorageTools | None = None) -> Any:
     try:
         import gradio as gr
     except ImportError as e:  # pragma: no cover
-        raise ImportError("Install hf-storage[gradio] to build the Gradio app") from e
+        raise ImportError("Install hf-datastore[gradio] to build the Gradio app") from e
 
     t = tools or StorageTools()
 
@@ -206,7 +207,7 @@ def build_gradio_app(tools: StorageTools | None = None) -> Any:
         except (NotAllowed, RepoReadError) as e:
             return {"error": str(e)}
 
-    with gr.Blocks(title="hf-storage") as app:
+    with gr.Blocks(title="hf-datastore") as app:
         repo = gr.Dropdown(["public", "private"], value="public", label="repo")
         path = gr.Textbox(label="path")
         auth = gr.Textbox(label="auth token (private)", type="password")

@@ -7,15 +7,15 @@ from unittest.mock import Mock
 import pytest
 from huggingface_hub.utils import RepositoryNotFoundError
 
-import hf_storage
-from hf_storage import backend, config, write_queue
+import hf_datastore
+from hf_datastore import backend, config, write_queue
 
 STORAGE_ENV = [
     "HF_TOKEN", "HF_API_TOKEN", "HF_REPO_ID", "HF_REPO_ID_PUBLIC", "HF_REPO_ID_WORDLISTS", "HF_BUCKET_ID",
     "HF_DATASET_WRITE_CACHE", "HF_DATASET_WRITE_CACHE_FLUSH_SECONDS", "HF_DATASET_WRITE_CACHE_MAX_FILES",
-    "HF_STORAGE_BUCKET_FALLBACK", "HF_STORAGE_BUCKET_WRITE_FALLBACK", "SHORTENER_JSON_FILE", "UPLOAD_FILE_TYPES",
-    "PERMALINK_VIEWER_URL", "HF_STORAGE_ENV_FILE", "HF_STORAGE_CONFIG", "HF_STORAGE_MAX_WRITE_BYTES",
-    "HF_STORAGE_MCP_PRIVATE_REPO", "HF_STORAGE_MCP_PUBLIC_REPO", "HF_STORAGE_MCP_AUTH_TOKEN",
+    "HF_DATASTORE_BUCKET_FALLBACK", "HF_DATASTORE_BUCKET_WRITE_FALLBACK", "SHORTENER_JSON_FILE", "UPLOAD_FILE_TYPES",
+    "PERMALINK_VIEWER_URL", "HF_DATASTORE_ENV_FILE", "HF_DATASTORE_CONFIG", "HF_DATASTORE_MAX_WRITE_BYTES",
+    "HF_DATASTORE_MCP_PRIVATE_REPO", "HF_DATASTORE_MCP_PUBLIC_REPO", "HF_DATASTORE_MCP_AUTH_TOKEN",
 ]
 
 
@@ -24,7 +24,7 @@ def clean_env(monkeypatch, tmp_path):
     for name in STORAGE_ENV:
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("HF_REPO_ID", "Surn/Storage")
-    monkeypatch.setenv("HF_STORAGE_ENV_FILE", str(tmp_path / "missing.env"))
+    monkeypatch.setenv("HF_DATASTORE_ENV_FILE", str(tmp_path / "missing.env"))
     monkeypatch.chdir(tmp_path)
     config.configure(None)
     backend._reset_warning()
@@ -74,7 +74,7 @@ class FakeHub:
 
 @pytest.fixture
 def hub(monkeypatch):
-    from hf_storage import dataset
+    from hf_datastore import dataset
 
     fake = FakeHub()
     monkeypatch.setattr(dataset, "hf_hub_download", fake.hf_hub_download)
@@ -152,7 +152,7 @@ class FakeBucketApi:
 
 @pytest.fixture
 def bucket_api(monkeypatch):
-    from hf_storage import bucket, sync
+    from hf_datastore import bucket, sync
 
     FakeBucketApi.instances = []
     FakeBucketApi.store = {}
@@ -165,4 +165,4 @@ def bucket_api(monkeypatch):
     return FakeBucketApi
 
 
-__all__ = ["hf_storage"]
+__all__ = ["hf_datastore"]
