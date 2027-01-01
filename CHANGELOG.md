@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add `templates/storage_shim.py`, a drop-in shim for projects migrating from a copied `storage.py`, and explain it in SKILL.md and README.
+- README: animated data-flow diagram in a new "How it works" section.
+
 ## 0.2.1 (2026-12-31)
 
 First public release on PyPI. (The `v0.2.0` tag was never published: its release build failed on an outdated version test.)

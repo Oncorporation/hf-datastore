@@ -124,7 +124,7 @@ Extras: `dotenv`, `mcp`, `gradio`, `streamlit`.
 
 ## Migrating a project
 
-Keep a thin `modules/storage.py` shim in the project that re-exports from `hf_datastore`, and pass project constants through `hf_datastore.configure(Settings(...))` or environment variables. Tests that monkeypatch `storage.hf_hub_download` on the shim must patch `hf_datastore.dataset.hf_hub_download` instead.
+Copy [templates/storage_shim.py](templates/storage_shim.py) over the project's old `modules/storage.py` and fill in its TODO blocks. Existing imports and tests that monkeypatch `storage.hf_hub_download` or `storage.HfApi` keep working, and project constants are passed to the package as env vars only when not already set. [SKILL.md](SKILL.md#why-a-shim) explains when to use it and when to skip it.
 
 ## Configuration names
 

@@ -230,17 +230,26 @@ board = hst.safe_get_json("Surn/Storage", "wrdler/players.json", default={})
 
 1. Add the dependency, pinned: `uv add "hf-datastore>=0.2.1,<0.3"` (add extras such as `[streamlit]` as needed).
 2. Require `huggingface_hub>=2.5`. Older versions (for example Wrdler's locked 0.36.0) do not have the bucket APIs.
-3. Replace the project's `modules/storage.py` with a thin shim that re-exports from the package, so old imports keep working:
+3. Replace the project's `modules/storage.py` with a shim built from [templates/storage_shim.py](templates/storage_shim.py). Edit its three TODO blocks: the old `__version__`, the re-exports the project actually imports (find them with `rg "storage\."`), and the mapping from the project's constants to env vars.
+4. Run the project's tests before and after. The failure set should be identical.
 
-```python
-# modules/storage.py (shim)
-from hf_datastore import *  # noqa: F401,F403
-from hf_datastore import __version__  # noqa: F401
-```
+### Why a shim
 
-4. Pass project constants with `hf_datastore.configure(...)` or environment variables. The package does not import the host project.
-5. Tests that monkeypatch `storage.hf_hub_download` or `storage.HfApi` must patch `hf_datastore.dataset` instead.
-6. `HF_REPO_ID` and `SHORTENER_JSON_FILE` are available as attributes of `hf_datastore`.
+Most projects that copied `storage.py` import it from many places and have tests that monkeypatch `storage.hf_hub_download` or `storage.HfApi`. A shim keeps all of that working:
+
+- **No call sites change.** The migration is one dependency line plus one file, so the diff is small and easy to review or revert.
+- **Monkeypatches still apply.** `hf_hub_download`, `HfApi` and `upload_folder` stay attributes of the shim, and the shim points the package's dataset helpers at them through a forwarding callable, so tests do not need rewriting.
+- **The environment wins.** Project constants are copied to env vars only when the variable is unset, so a real env var, `.env` entry or Space secret always takes priority. `HF_BUCKET_ID` and `HF_DATASET_WRITE_CACHE` are never set by the shim, so backend routing stays under the deployer's control.
+- **One `.env`.** The shim points `HF_DATASTORE_ENV_FILE` at the project's `.env`, so the package reads the same secrets (for example `SPACE_SIGNING_SECRET`) as the app.
+
+Skip the shim when the project is new, or small enough to change its imports to `hf_datastore` directly. Once every caller imports `hf_datastore`, the shim can be deleted.
+
+Notes:
+
+- The package never imports the host project. Pass constants through the shim, `hf_datastore.configure(...)` or env vars.
+- Without the shim, tests that monkeypatch `storage.hf_hub_download` or `storage.HfApi` must patch `hf_datastore.dataset` instead.
+- `HF_REPO_ID` and `SHORTENER_JSON_FILE` are available as attributes of `hf_datastore`.
+- Worked example: Wrdler branch `hf-datastore-migration`, file `wrdler/modules/storage.py`.
 
 ## Rules for agents
 
@@ -257,6 +266,7 @@ from hf_datastore import __version__  # noqa: F401
 pyproject.toml  README.md  CHANGELOG.md  SKILL.md  LICENSE
 src/hf_datastore/  __init__.py config.py errors.py dataset.py bucket.py write_queue.py
                    backend.py shortener.py permalink.py crypto.py sync.py mcp_server.py
+templates/  storage_shim.py (copy over a project's old storage.py)
 tests/
 .github/workflows/ci.yml
 ```
