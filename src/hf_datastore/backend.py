@@ -21,9 +21,12 @@ the path is recorded for `sync.replay_resync`.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import os
 import threading
+from collections.abc import Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Tuple, Union
 
 from . import bucket, dataset, write_queue
@@ -118,6 +121,89 @@ def _get_json_from_repo(repo_id, json_file_name, repo_type="dataset"):
             logger.warning("Bucket read of %s failed (%s); falling back to dataset %s", json_file_name, e, repo_id)
             return dataset._get_json_from_repo(repo_id, json_file_name, repo_type)
     return dataset._get_json_from_repo(repo_id, json_file_name, repo_type)
+
+
+def _workers(max_workers: int | None) -> int:
+    workers = get_settings().batch_read_workers if max_workers is None else max_workers
+    try:
+        return max(1, int(workers))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _read_json_each(read: Any, items: Sequence[Any], workers: int) -> list[Any]:
+    """Call `read(item)` for each item, in a thread pool of `workers` (1 = sequential). Results keep the input order."""
+    if workers <= 1 or len(items) <= 1:
+        return [read(item) for item in items]
+    with ThreadPoolExecutor(max_workers=min(workers, len(items))) as pool:
+        # Each task gets its own copy of the context so a scoped token (use_token) still applies.
+        futures = [pool.submit(contextvars.copy_context().run, read, item) for item in items]
+        return [f.result() for f in futures]
+
+
+def _dataset_json_many(repo_id: str, paths: Sequence[str], repo_type: str, workers: int) -> dict[str, Any]:
+    # Look the function up on the module at call time so monkeypatches of dataset._get_json_from_repo apply.
+    values = _read_json_each(lambda p: dataset._get_json_from_repo(repo_id, p, repo_type), paths, workers)
+    return dict(zip(paths, values, strict=True))
+
+
+def _get_json_many_from_repo(
+    repo_id: str,
+    paths: Iterable[str],
+    repo_type: str = "dataset",
+    max_workers: int | None = None,
+) -> dict[str, Any]:
+    """Opt-in batched `_get_json_from_repo`: read several JSON files and return `{path: value}`.
+
+    One entry per distinct path, in the order given. Each value follows the single-file
+    contract: missing is `[]`; a failure raises `RepoReadError` for the whole call.
+    Routing is the same as `_get_json_from_repo`:
+    - queue: paths held in the write queue come from the queue, the rest from the dataset;
+    - bucket: one batched bucket download (`bucket.get_json_many_from_bucket`); on a bucket
+      failure the paths are read from the dataset when `bucket_fallback` is true. Files
+      missing in the bucket stay `[]` and do not fall back;
+    - dataset (and any other repo): the single-file dataset function, run in a thread pool.
+
+    `max_workers` (default `HF_DATASTORE_BATCH_READ_WORKERS`, 8) sizes the dataset thread pool;
+    1 reads sequentially. `HF_DATASTORE_BATCH_READS=false` turns batching off: every path is
+    read one at a time with the single-file functions.
+    """
+    wanted = list(dict.fromkeys(paths))
+    if not wanted:
+        return {}
+    settings = get_settings()
+    workers = _workers(max_workers)
+    batched = settings.batch_reads
+    choice = select_backend(repo_id)
+
+    if choice == QUEUE:
+        out: dict[str, Any] = {}
+        rest: list[str] = []
+        for path in wanted:
+            found, value = write_queue.get_queued_json(repo_id, path, repo_type)
+            if found:
+                out[path] = value
+            else:
+                rest.append(path)
+        if rest:
+            out.update(_dataset_json_many(repo_id, rest, repo_type, workers if batched else 1))
+        return {path: out[path] for path in wanted}
+
+    if choice == BUCKET:
+        try:
+            if not batched or workers <= 1:
+                values = [bucket.get_json_from_bucket(_bucket_id(), path) for path in wanted]
+                return dict(zip(wanted, values, strict=True))
+            return bucket.get_json_many_from_bucket(_bucket_id(), wanted)
+        except RepoReadError as e:
+            if not settings.bucket_fallback:
+                raise
+            logger.warning(
+                "Bucket batch read of %d JSON file(s) failed (%s); falling back to dataset %s", len(wanted), e, repo_id
+            )
+            return _dataset_json_many(repo_id, wanted, repo_type, workers if batched else 1)
+
+    return _dataset_json_many(repo_id, wanted, repo_type, workers if batched else 1)
 
 
 def _get_text_from_repo(repo_id, file_name, repo_type="dataset", token=None):

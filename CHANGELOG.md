@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added opt-in batched JSON reads: `backend._get_json_many_from_repo(repo_id, paths, repo_type="dataset", max_workers=None)` and `bucket.get_json_many_from_bucket(bucket_id, paths, token=None)`, plus Streamlit `cached_get_json_many`. The bucket route fetches all paths in one `download_bucket_files` call; the dataset route uses a thread pool. New settings `HF_DATASTORE_BATCH_READ_WORKERS` (default 8, `1` = sequential) and `HF_DATASTORE_BATCH_READS` (default true; `false` reads one file at a time). Single-file functions are unchanged.
 - Add `templates/storage_shim.py`, a drop-in shim for projects migrating from a copied `storage.py`, and explain it in SKILL.md and README.
 - README: animated data-flow diagram in a new "How it works" section.
 

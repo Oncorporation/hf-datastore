@@ -127,6 +127,25 @@ def test_cached_json_reads_once(monkeypatch):
     assert hst.cached_get_json("Surn/Storage", "a.json") == {"n": 2}
 
 
+def test_cached_json_many_reads_once_and_bypasses_queue(monkeypatch):
+    calls = []
+
+    def fake(repo_id, paths, repo_type="dataset", max_workers=None):
+        calls.append(tuple(paths))
+        return {p: len(calls) for p in paths}
+
+    monkeypatch.setattr(backend, "_get_json_many_from_repo", fake)
+    assert hst.cached_get_json_many("Surn/Storage", ["a.json", "b.json"]) == {"a.json": 1, "b.json": 1}
+    assert hst.cached_get_json_many("Surn/Storage", ("a.json", "b.json")) == {"a.json": 1, "b.json": 1}
+    assert len(calls) == 1
+    monkeypatch.setenv("HF_DATASET_WRITE_CACHE", "true")
+    write_queue.get_queue().put("Surn/Storage", "dataset", "b.json", b'{"v": 9}')
+    assert hst.cached_get_json_many("Surn/Storage", ["a.json", "b.json"]) == {"a.json": 2, "b.json": 2}
+    write_queue.get_queue().reset()
+    hst.clear_cache("cached_get_json_many")
+    assert hst.cached_get_json_many("Surn/Storage", ["a.json"]) == {"a.json": 3}
+
+
 def test_clear_cache_by_function_and_unknown(monkeypatch):
     calls = {"json": 0, "folders": 0}
 

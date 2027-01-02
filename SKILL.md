@@ -124,6 +124,8 @@ if ds._upload_json_to_repo({"players": []}, "Surn/Storage", "wrdler/players.json
 folders = ds._list_repo_folders("Surn/Storage", "leaderboards/daily")
 ```
 
+Batched JSON reads (opt-in, for callers that read many small files such as leaderboards): `_get_json_many_from_repo(repo_id, paths, repo_type="dataset", max_workers=None)` returns `{path: value}` with the same per-path contract and routing as `_get_json_from_repo`. On the bucket route it downloads all paths in one `download_bucket_files` call; on the dataset route it reads with a thread pool of `max_workers` (default `HF_DATASTORE_BATCH_READ_WORKERS`, 8; `1` = sequential). `HF_DATASTORE_BATCH_READS=false` makes it read one file at a time. Bucket-only twin: `bucket.get_json_many_from_bucket(bucket_id, paths, token=None)`. Single-file calls are unchanged.
+
 Bucket twins, same shapes: `upload_files_to_bucket`, `get_json_from_bucket`, `upload_json_to_bucket`, `get_text_from_bucket`, `upload_text_to_bucket`, `get_files_from_bucket`, `list_bucket_folders`, `list_bucket_files_in_folder`. Helpers: `is_bucket_enabled()`, `dataset_url_to_path(url)`, `bucket_file_url(bucket_id, path)`.
 
 ## Write queue

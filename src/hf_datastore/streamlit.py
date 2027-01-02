@@ -177,6 +177,7 @@ def configure_from_secrets(
 # ---------------------------------------------------------------------------
 _CACHE_FUNCS = (
     "cached_get_json",
+    "cached_get_json_many",
     "cached_get_text",
     "cached_list_folders",
     "cached_list_files_in_folder",
@@ -208,6 +209,12 @@ def _queue_has(repo_id: str, repo_type: str, path: str | None = None, folder: st
 
 def _read_json(repo_id: str, json_file_name: str, repo_type: str = "dataset") -> Any:
     return backend._get_json_from_repo(repo_id, json_file_name, repo_type)
+
+
+def _read_json_many(
+    repo_id: str, paths: tuple[str, ...], repo_type: str = "dataset", max_workers: int | None = None
+) -> dict[str, Any]:
+    return backend._get_json_many_from_repo(repo_id, paths, repo_type, max_workers)
 
 
 def _read_text(repo_id: str, file_name: str, repo_type: str = "dataset", _token: str | None = None) -> str | None:
@@ -243,6 +250,25 @@ def cached_get_json(repo_id, json_file_name, repo_type="dataset", *, ttl: float 
     if _queue_has(repo_id, repo_type, path=json_file_name):
         return _read_json(repo_id, json_file_name, repo_type)
     return _cached("cached_get_json", _read_json, ttl)(repo_id, json_file_name, repo_type)
+
+
+def cached_get_json_many(
+    repo_id: str,
+    paths: Iterable[str],
+    repo_type: str = "dataset",
+    max_workers: int | None = None,
+    *,
+    ttl: float | None = None,
+) -> dict[str, Any]:
+    """Cached `_get_json_many_from_repo`. Same return shape and `RepoReadError` contract.
+
+    Bypasses the cache when the write queue holds any of `paths`, so queued writes are visible.
+    """
+    _st()
+    wanted = tuple(dict.fromkeys(paths))
+    if any(_queue_has(repo_id, repo_type, path=path) for path in wanted):
+        return _read_json_many(repo_id, wanted, repo_type, max_workers)
+    return dict(_cached("cached_get_json_many", _read_json_many, ttl)(repo_id, wanted, repo_type, max_workers))
 
 
 def cached_get_text(repo_id, file_name, repo_type="dataset", token=None, *, ttl: float | None = None):

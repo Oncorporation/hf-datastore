@@ -55,6 +55,15 @@ Any other repo (for example `Surn/WordLists`) always uses the dataset.
 
 Bucket reads that fail (network, auth, outage) fall back to the dataset (`HF_DATASTORE_BUCKET_FALLBACK`, default true). A file that is merely missing in the bucket returns the normal empty result and does not fall back. A failed bucket write returns the normal failure value unless `HF_DATASTORE_BUCKET_WRITE_FALLBACK=true`, which writes to the dataset and records the path for `sync.replay_resync`.
 
+### Batched JSON reads (opt-in)
+
+`_get_json_many_from_repo(repo_id, paths, repo_type="dataset", max_workers=None)` reads several JSON files and returns `{path: value}`, one entry per distinct path in the order given. Each value follows the single-file contract (missing is `[]`; a failure raises `RepoReadError` for the whole call). Routing is the same as `_get_json_from_repo`: queued writes overlay first, the bucket is used when `HF_BUCKET_ID` is set, and any other repo uses the dataset. On the bucket route all paths are fetched with one `download_bucket_files` call, which resolves them with a single `paths-info` request (per 1000 paths) instead of three round trips per file. If that bucket read fails, the paths are read from the dataset when fallback is on; files merely missing in the bucket stay `[]`. On the dataset route the existing single-file dataset function runs in a thread pool. The single-file functions are unchanged; batching only happens when you call the batch function.
+
+- `bucket.get_json_many_from_bucket(bucket_id, paths, token=None)` is the bucket-only version.
+- `HF_DATASTORE_BATCH_READ_WORKERS` (default 8, alias `HF_STORAGE_BATCH_READ_WORKERS`) sets the dataset thread pool size when `max_workers` is `None`. `1` reads sequentially, and on the bucket route it also reads one file at a time.
+- `HF_DATASTORE_BATCH_READS=false` (default true, alias `HF_STORAGE_BATCH_READS`) is a kill switch: the batch functions read every path one at a time with the single-file functions.
+- Streamlit: `hf_datastore.streamlit.cached_get_json_many(repo_id, paths, repo_type="dataset", max_workers=None, *, ttl=None)` caches the result like `cached_get_json`, and bypasses the cache when the write queue holds any of the paths.
+
 ## Security checks
 
 Path and size checks (no `..`, backslash, `%` or leading `/`; `HF_DATASTORE_MAX_WRITE_BYTES`) apply to bucket writes, queued writes and the MCP server. They stay OFF for the legacy dataset writes, so those behave exactly as in `storage.py` 0.1.10.

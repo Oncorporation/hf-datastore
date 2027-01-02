@@ -274,3 +274,58 @@ def test_bad_bucket_upload_returns_false_and_logs_not_found(caplog):
     assert bucket.bucket_exists(bad) is False
     assert bucket.bucket_exists(BUCKET) is True
     assert not any("never." in x for x in bucket_paths())
+
+
+def test_bucket_batch_read_many(monkeypatch):
+    import logging
+    import time
+
+    paths = [p(f"batch/{i}/settings.json") for i in range(5)]
+    for i, path in enumerate(paths):
+        assert bucket.upload_json_to_bucket({"i": i}, BUCKET, path) is True
+    expected = {path: {"i": i} for i, path in enumerate(paths)}
+
+    records: list[str] = []
+
+    class Grab(logging.Handler):
+        def emit(self, record):
+            records.append(record.getMessage())
+
+    handler = Grab()
+    http_log = logging.getLogger("httpx2")
+    http_log.addHandler(handler)
+    old_level = http_log.level
+    http_log.setLevel(logging.INFO)
+    try:
+        t0 = time.perf_counter()
+        seq = {path: bucket.get_json_from_bucket(BUCKET, path) for path in paths}
+        t_seq = time.perf_counter() - t0
+        seq_reqs = list(records)
+        records.clear()
+        t0 = time.perf_counter()
+        many = bucket.get_json_many_from_bucket(BUCKET, paths)
+        t_many = time.perf_counter() - t0
+        many_reqs = list(records)
+    finally:
+        http_log.removeHandler(handler)
+        http_log.setLevel(old_level)
+
+    assert seq == expected
+    assert many == expected
+    missing = p("batch/none/settings.json")
+    assert bucket.get_json_many_from_bucket(BUCKET, [paths[0], missing]) == {paths[0]: {"i": 0}, missing: []}
+
+    monkeypatch.setenv("HF_BUCKET_ID", BUCKET)
+    assert backend._get_json_many_from_repo(DATASET, [*paths, missing]) == {**expected, missing: []}
+    assert dataset._upload_json_to_repo({"only": "dataset"}, DATASET, missing) is True
+    monkeypatch.setenv("HF_BUCKET_ID", BUCKET)
+    # Missing in the bucket stays missing, even though the dataset has it.
+    assert backend._get_json_many_from_repo(DATASET, [paths[0], missing]) == {paths[0]: {"i": 0}, missing: []}
+    monkeypatch.setenv("HF_BUCKET_ID", "Surn/hf-datastore-it-no-such-bucket-xyz")
+    assert backend._get_json_many_from_repo(DATASET, [paths[0], missing]) == {paths[0]: [], missing: {"only": "dataset"}}
+
+    def short(msgs):
+        return [m.split("huggingface.co", 1)[-1].split("?")[0][:90] for m in msgs if "HTTP Request" in m]
+
+    print(f"\nsequential: {t_seq:.2f}s, {len(short(seq_reqs))} requests: {short(seq_reqs)}")
+    print(f"batched:    {t_many:.2f}s, {len(short(many_reqs))} requests: {short(many_reqs)}")

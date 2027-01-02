@@ -95,6 +95,8 @@ class Settings:
     mcp_auth_token: str | None = field(default=None, repr=False)
     mcp_path_prefixes: tuple[str, ...] = ()
     issuer_secret: str | None = field(default=None, repr=False)
+    batch_read_workers: int = 8
+    batch_reads: bool = True
 
 
 # field name -> (environment variable names in priority order, kind)
@@ -118,6 +120,8 @@ _ENV_MAP: dict[str, tuple[tuple[str, ...], str]] = {
     "mcp_auth_token": (("HF_DATASTORE_MCP_AUTH_TOKEN", "HF_STORAGE_MCP_AUTH_TOKEN"), "str"),
     "mcp_path_prefixes": (("HF_DATASTORE_MCP_PATH_PREFIXES", "HF_STORAGE_MCP_PATH_PREFIXES"), "tuple"),
     "issuer_secret": (("HF_DATASTORE_ISSUER_SECRET",), "str"),
+    "batch_read_workers": (("HF_DATASTORE_BATCH_READ_WORKERS", "HF_STORAGE_BATCH_READ_WORKERS"), "int"),
+    "batch_reads": (("HF_DATASTORE_BATCH_READS", "HF_STORAGE_BATCH_READS"), "bool"),
 }
 
 _configured: Settings | None = None

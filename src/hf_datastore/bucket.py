@@ -16,7 +16,10 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import tempfile
+import warnings
+from collections.abc import Iterable
 from typing import Any
 
 from huggingface_hub import BucketFile, BucketFolder, HfApi
@@ -38,6 +41,7 @@ __all__ = [
     "dataset_url_to_path",
     "get_files_from_bucket",
     "get_json_from_bucket",
+    "get_json_many_from_bucket",
     "get_text_from_bucket",
     "is_bucket_enabled",
     "list_bucket_files_in_folder",
@@ -201,6 +205,62 @@ def get_json_from_bucket(bucket_id: str, json_file_name: str) -> Any:
         raise RepoReadError(f"{type(e).__name__} reading {json_file_name}") from None
     finally:
         _remove(local)
+
+
+def get_json_many_from_bucket(
+    bucket_id: str, paths: Iterable[str], token: str | None = None
+) -> dict[str, Any]:
+    """Read several JSON files from a bucket with one `download_bucket_files` call.
+
+    Returns `{path: decoded JSON}` with one entry per distinct requested path, in the
+    order given. Same contract per path as `get_json_from_bucket`: a missing file is
+    `[]`. A missing bucket or any other failure (including invalid JSON in any file)
+    raises `RepoReadError`, so `backend` can fall back to the dataset.
+
+    `download_bucket_files` resolves every path with one `paths-info` request (per
+    1000 paths), fetches the download metadata once and downloads the files together.
+    With `HF_DATASTORE_BATCH_READS=false` the files are read one at a time with
+    `get_json_from_bucket` instead.
+    """
+    wanted = list(dict.fromkeys(paths))
+    if not wanted:
+        return {}
+    if not get_settings().batch_reads:
+        return {path: get_json_from_bucket(bucket_id, path) for path in wanted}
+    tmp = tempfile.mkdtemp(dir=tmp_dir())
+    try:
+        locals_ = {path: os.path.join(tmp, f"{i}.json") for i, path in enumerate(wanted)}
+        try:
+            with warnings.catch_warnings():
+                # Missing files are reported per path below, as the single-file read does.
+                warnings.filterwarnings("ignore", message="File '.*' not found in bucket", category=UserWarning)
+                _api(token).download_bucket_files(
+                    bucket_id,
+                    list(locals_.items()),
+                    raise_on_missing_files=False,
+                    token=get_token(token),
+                )
+        except BucketNotFoundError:
+            logger.error("Bucket %s not found while reading %d JSON file(s).", bucket_id, len(wanted))
+            raise RepoReadError(f"BucketNotFoundError reading {len(wanted)} JSON file(s)") from None
+        except Exception as e:
+            logger.error("Error reading %d JSON file(s) from bucket %s: %s", len(wanted), bucket_id, type(e).__name__)
+            raise RepoReadError(f"{type(e).__name__} reading {len(wanted)} JSON file(s)") from None
+        out: dict[str, Any] = {}
+        for path, local in locals_.items():
+            if not os.path.exists(local):  # skipped by the download: missing in the bucket
+                logger.warning("JSON file %s not found in bucket %s.", path, bucket_id)
+                out[path] = []
+                continue
+            try:
+                with open(local) as f:
+                    out[path] = json.load(f)
+            except Exception as e:
+                logger.error("Error reading %s from bucket %s: %s", path, bucket_id, type(e).__name__)
+                raise RepoReadError(f"{type(e).__name__} reading {path}") from None
+        return out
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def upload_json_to_bucket(data: Any, bucket_id: str, json_file_name: str) -> bool:
