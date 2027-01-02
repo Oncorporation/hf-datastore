@@ -68,7 +68,7 @@ from .write_queue import (
     queue_json_upload,
 )
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 __all__ = [
     "STORAGE_UNAVAILABLE_USER_MSG",

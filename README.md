@@ -5,7 +5,7 @@
 
 Shared, modular Hugging Face storage package for Charles Fettinger's projects (Wrdler, BattleWords, HexaGrid, Unlimited Music Gen and others).
 
-Status: version `0.2.1`, published on PyPI as `hf-datastore`. Distribution name `hf-datastore`, import name `hf_datastore`. Repository: https://github.com/Oncorporation/hf-datastore
+Status: version `0.2.2`, published on PyPI as `hf-datastore`. Distribution name `hf-datastore`, import name `hf_datastore`. Repository: https://github.com/Oncorporation/hf-datastore
 
 ## How it works
 
@@ -165,4 +165,4 @@ Releases go to PyPI through `.github/workflows/release.yml` with PyPI trusted pu
 
 1. One-time: on PyPI, add a pending publisher for project `hf-datastore` (owner `Oncorporation`, repository `hf-datastore`, workflow `release.yml`, environment `pypi`).
 2. Set the same version in `pyproject.toml` and `src/hf_datastore/__init__.py`, and update `CHANGELOG.md`.
-3. Tag and push: `git tag v0.2.1 && git push origin v0.2.1`. The workflow checks that the tag matches the version, runs lint, type checks and tests, builds, and publishes.
+3. Tag and push: `git tag v0.2.2 && git push origin v0.2.2`. The workflow checks that the tag matches the version, runs lint, type checks and tests, builds, and publishes.

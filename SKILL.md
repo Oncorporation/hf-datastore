@@ -6,23 +6,23 @@ description: Use when reading or writing Hugging Face dataset or Storage Bucket 
 # hf-datastore
 
 Shared, modular Hugging Face storage for Python apps (Wrdler, BattleWords, HexaGrid, Unlimited Music Gen and others).
-Distribution name `hf-datastore`, import name `hf_datastore`. Repo: https://github.com/Oncorporation/hf-datastore. Version in source: `0.2.1`.
+Distribution name `hf-datastore`, import name `hf_datastore`. Repo: https://github.com/Oncorporation/hf-datastore. Version in source: `0.2.2`.
 
 ## Install
 
 Published on PyPI as [`hf-datastore`](https://pypi.org/project/hf-datastore/) (first release 0.2.1). Pin a compatible range:
 
 ```bash
-pip install "hf-datastore>=0.2.1,<0.3"
-uv add "hf-datastore>=0.2.1,<0.3"
+pip install "hf-datastore>=0.2.2,<0.3"
+uv add "hf-datastore>=0.2.2,<0.3"
 ```
 
-To use unreleased changes, install from git pinned to a tag or commit: `uv add "hf-datastore @ git+https://github.com/Oncorporation/hf-datastore.git@v0.2.1"`.
+To use unreleased changes, install from git pinned to a tag or commit: `uv add "hf-datastore @ git+https://github.com/Oncorporation/hf-datastore.git@v0.2.2"`.
 
 Extras: `dotenv` (read `.env`), `mcp` (stdio MCP server), `gradio` (Space mode), `streamlit` (`hf_datastore.streamlit`: secrets and cached reads).
 
 ```bash
-pip install "hf-datastore[mcp,dotenv]>=0.2.1,<0.3"
+pip install "hf-datastore[mcp,dotenv]>=0.2.2,<0.3"
 ```
 
 Requires Python >= 3.11 and `huggingface_hub>=2.5` (bucket APIs). Core dependency: `cryptography>=42`.
@@ -230,7 +230,7 @@ board = hst.safe_get_json("Surn/Storage", "wrdler/players.json", default={})
 
 ## Migrating a project from a copied storage.py
 
-1. Add the dependency, pinned: `uv add "hf-datastore>=0.2.1,<0.3"` (add extras such as `[streamlit]` as needed).
+1. Add the dependency, pinned: `uv add "hf-datastore>=0.2.2,<0.3"` (add extras such as `[streamlit]` as needed).
 2. Require `huggingface_hub>=2.5`. Older versions (for example Wrdler's locked 0.36.0) do not have the bucket APIs.
 3. Replace the project's `modules/storage.py` with a shim built from [templates/storage_shim.py](templates/storage_shim.py). Edit its three TODO blocks: the old `__version__`, the re-exports the project actually imports (find them with `rg "storage\."`), and the mapping from the project's constants to env vars.
 4. Run the project's tests before and after. The failure set should be identical.
