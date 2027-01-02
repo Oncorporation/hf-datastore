@@ -122,6 +122,24 @@ uv run mypy
 
 Extras: `dotenv`, `mcp`, `gradio`, `streamlit`.
 
+## Troubleshooting
+
+### `RecursionError` on every Hub call (Windows)
+
+Symptom: every read or listing fails within milliseconds and the log shows `Error listing folders in <repo>/<path>: RecursionError`. The traceback ends in `ssl.py` `verify_mode` repeating until the recursion limit.
+
+Cause: the `pip-system-certs` package installs a `pip_system_certs.pth` file that patches `ssl.SSLContext` with pip's bundled copy of `truststore` every time Python starts. `huggingface_hub` 2.x uses `httpx2`, which brings in the standalone `truststore`, and the two patches call each other. `huggingface_hub` 0.x used `requests`, so the problem only shows up after upgrading. It is not caused by your token or repo type.
+
+Check: `py -c "import ssl; print(ssl.SSLContext.__module__)"` prints `pip._vendor.truststore._api` instead of `ssl`.
+
+Fix:
+
+```
+py -m pip uninstall -y pip-system-certs
+```
+
+If pip reports it is not installed, delete `pip_system_certs.pth` and the `pip_system_certs` folder from that Python's `site-packages`. Run the check again; it should print `ssl`. Windows certificates still work, because the standalone `truststore` reads the Windows store. Each Python install (for example 3.10 and 3.12) has its own `site-packages`, so clean every one you use. A project virtual environment (`uv sync`, `uv run ...`) does not load the global `.pth` files.
+
 ## Migrating a project
 
 Copy [templates/storage_shim.py](templates/storage_shim.py) over the project's old `modules/storage.py` and fill in its TODO blocks. Existing imports and tests that monkeypatch `storage.hf_hub_download` or `storage.HfApi` keep working, and project constants are passed to the package as env vars only when not already set. [SKILL.md](SKILL.md#why-a-shim) explains when to use it and when to skip it.

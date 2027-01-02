@@ -259,6 +259,7 @@ Notes:
 - Validate paths before writing (`hf_datastore.config.validate_path`). Path and size checks apply to bucket writes, queued writes and the MCP server; they are off for legacy dataset writes.
 - Do not run `migrate_issuer_keys` without a dry run first. Do not run sync or migration against a real repo unless asked.
 - Run tests with `uv run pytest`. Tests use fakes and no network.
+- A `RecursionError` on every Hub call on Windows is the `pip-system-certs` / `truststore` conflict, not a package bug. See README "Troubleshooting"; the fix is `py -m pip uninstall -y pip-system-certs`.
 
 ## Repo layout and dev commands
 
